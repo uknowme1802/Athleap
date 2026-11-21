@@ -25,7 +25,7 @@ cp .env.example .env
 pnpm --filter @looma/shared build  # once, API imports the built package
 pnpm --filter @looma/web dev       # http://localhost:3000
 pnpm --filter @looma/api dev       # http://localhost:4000/v1/health
-pnpm test                          # API tests
+pnpm test                          # API tests (catalog tests need infra:up + db:deploy + db:seed)
 ```
 
 ## What's in this first version

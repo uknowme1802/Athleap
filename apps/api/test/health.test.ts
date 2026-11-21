@@ -1,12 +1,12 @@
 import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import { AppModule } from "../src/app.module";
+import { HealthController } from "../src/health.controller";
 
 describe("GET /health", () => {
   let app: INestApplication;
   beforeAll(async () => {
-    const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const mod = await Test.createTestingModule({ controllers: [HealthController] }).compile();
     app = mod.createNestApplication();
     await app.init();
   });
