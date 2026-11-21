@@ -1,0 +1,5 @@
+{
+  "extends": "@looma/config/tsconfig.base.json",
+  "compilerOptions": { "module": "CommonJS", "outDir": "dist", "rootDir": "src", "declaration": true },
+  "include": ["src"]
+}
