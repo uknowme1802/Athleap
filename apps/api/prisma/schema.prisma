@@ -1,0 +1,578 @@
+// Looma marketplace data model (see the plan's "Data model" section).
+// Money is always stored as integer fils (1 AED = 100 fils).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── enums ─────────────────────────
+
+enum UserRole {
+  CUSTOMER
+  SELLER_STAFF
+  ADMIN
+}
+
+enum SellerStatus {
+  PENDING
+  APPROVED
+  SUSPENDED
+  REJECTED
+}
+
+enum SellerStaffRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum Gender {
+  MEN
+  WOMEN
+  KIDS
+  UNISEX
+}
+
+enum OfferStatus {
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  REJECTED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PLACED
+  CONFIRMED
+  PARTIALLY_SHIPPED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum SubOrderStatus {
+  PENDING
+  ACCEPTED
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentMethod {
+  CARD
+  APPLE_PAY
+  GOOGLE_PAY
+  PAY_LATER
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  PICKED_UP
+  RECEIVED
+  REFUNDED
+  REJECTED
+}
+
+enum PayoutStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+// ───────────────────────── identity ─────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  phone           String    @unique // E.164, e.g. +971501234567
+  email           String?   @unique
+  passwordHash    String?
+  name            String?
+  role            UserRole  @default(CUSTOMER)
+  phoneVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  addresses   Address[]
+  sellerStaff SellerStaff[]
+  cart        Cart?
+  wishlist    WishlistItem[]
+  orders      Order[]
+  reviews     Review[]
+  auditLogs   AuditLog[]
+  returns     Return[]
+}
+
+model OtpCode {
+  id        String    @id @default(cuid())
+  phone     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String?
+  fullName  String
+  phone     String
+  emirate   String // Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah, Fujairah
+  area      String
+  building  String
+  flat      String?
+  latitude  Float?
+  longitude Float?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId])
+}
+
+// ───────────────────────── sellers ─────────────────────────
+
+model Seller {
+  id             String       @id @default(cuid())
+  slug           String       @unique
+  businessName   String
+  tradeLicenceNo String?
+  vatNumber      String? // UAE TRN
+  bankName       String?
+  iban           String?
+  commissionBps  Int          @default(1500) // 1500 = 15.00%
+  isLooma        Boolean      @default(false) // Looma's own stock
+  status         SellerStatus @default(PENDING)
+  rating         Float?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  staff               SellerStaff[]
+  offers              Offer[]
+  subOrders           SubOrder[]
+  payouts             Payout[]
+  brandAuthorisations BrandAuthorisation[]
+}
+
+model SellerStaff {
+  id       String          @id @default(cuid())
+  sellerId String
+  userId   String
+  role     SellerStaffRole @default(STAFF)
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, userId])
+  @@index([userId])
+}
+
+// ───────────────────────── catalog ─────────────────────────
+
+model Brand {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  tagline   String?
+  logoUrl   String?
+  createdAt DateTime @default(now())
+
+  products          Product[]
+  authorisedSellers BrandAuthorisation[]
+}
+
+/// A seller approved to sell a given brand (fake-goods protection).
+model BrandAuthorisation {
+  id          String    @id @default(cuid())
+  brandId     String
+  sellerId    String
+  evidenceUrl String?
+  approvedAt  DateTime?
+
+  brand  Brand  @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, sellerId])
+}
+
+model Category {
+  id        String  @id @default(cuid())
+  slug      String  @unique
+  name      String
+  parentId  String?
+  sortOrder Int     @default(0)
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+}
+
+/// Looma-controlled master record. Sellers attach offers to variants, they do not create products freely.
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  gender      Gender   @default(UNISEX)
+  brandId     String
+  categoryId  String
+  images      String[]
+  sizeChart   Json?
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  brand    Brand     @relation(fields: [brandId], references: [id])
+  category Category  @relation(fields: [categoryId], references: [id])
+  variants Variant[]
+  reviews  Review[]
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([gender])
+}
+
+/// One colour + size of a product.
+model Variant {
+  id        String   @id @default(cuid())
+  productId String
+  sku       String   @unique
+  barcode   String?
+  colour    String
+  size      String
+  images    String[]
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  offers  Offer[]
+
+  @@unique([productId, colour, size])
+}
+
+/// One seller's price and stock for a variant. The lowest valid ACTIVE offer wins the buy box.
+model Offer {
+  id           String      @id @default(cuid())
+  variantId    String
+  sellerId     String
+  priceFils    Int // VAT-inclusive selling price
+  wasPriceFils Int? // original price when on sale
+  stock        Int         @default(0)
+  reserved     Int         @default(0) // held by active checkouts
+  express      Boolean     @default(false)
+  status       OfferStatus @default(PENDING_REVIEW)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  variant      Variant            @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  seller       Seller             @relation(fields: [sellerId], references: [id])
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  reservations StockReservation[]
+
+  @@unique([variantId, sellerId])
+  @@index([sellerId])
+  @@index([variantId, status, priceFils]) // buy-box lookup
+}
+
+// ───────────────────────── cart & wishlist ─────────────────────────
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id       String @id @default(cuid())
+  cartId   String
+  offerId  String
+  quantity Int
+
+  cart  Cart  @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@unique([cartId, offerId])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+// ───────────────────────── orders ─────────────────────────
+
+model Coupon {
+  id              String       @id @default(cuid())
+  code            String       @unique
+  type            DiscountType
+  value           Int // percent (1-100) or fils
+  minSubtotalFils Int?
+  maxUses         Int?
+  usedCount       Int          @default(0)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  isActive        Boolean      @default(true)
+
+  orders Order[]
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  number          String        @unique // human-friendly, e.g. LM-100234
+  userId          String
+  addressId       String
+  status          OrderStatus   @default(PENDING_PAYMENT)
+  paymentMethod   PaymentMethod
+  subtotalFils    Int
+  discountFils    Int           @default(0)
+  deliveryFeeFils Int           @default(0)
+  codFeeFils      Int           @default(0)
+  totalFils       Int
+  vatFils         Int // VAT portion included in total
+  couponId        String?
+  placedAt        DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user         User                 @relation(fields: [userId], references: [id])
+  address      Address              @relation(fields: [addressId], references: [id])
+  coupon       Coupon?              @relation(fields: [couponId], references: [id])
+  subOrders    SubOrder[]
+  payments     Payment[]
+  history      OrderStatusHistory[]
+  reservations StockReservation[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+/// Items from one seller within an order. Each seller ships and is paid for their own part.
+model SubOrder {
+  id             String         @id @default(cuid())
+  orderId        String
+  sellerId       String
+  status         SubOrderStatus @default(PENDING)
+  subtotalFils   Int
+  commissionFils Int            @default(0)
+  carrier        String?
+  trackingNumber String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  payoutId       String?
+
+  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller  Seller      @relation(fields: [sellerId], references: [id])
+  payout  Payout?     @relation(fields: [payoutId], references: [id])
+  items   OrderItem[]
+  returns Return[]
+
+  @@unique([orderId, sellerId])
+  @@index([sellerId, status])
+}
+
+model OrderItem {
+  id            String @id @default(cuid())
+  subOrderId    String
+  offerId       String
+  titleSnapshot String // product title/variant at time of purchase
+  unitPriceFils Int
+  quantity      Int
+
+  subOrder    SubOrder     @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  offer       Offer        @relation(fields: [offerId], references: [id])
+  returnItems ReturnItem[]
+}
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+/// Stock held while checkout is in progress. Released on failure or after expiry (15 minutes).
+model StockReservation {
+  id        String            @id @default(cuid())
+  orderId   String
+  offerId   String
+  quantity  Int
+  status    ReservationStatus @default(ACTIVE)
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  offer Offer @relation(fields: [offerId], references: [id])
+
+  @@index([status, expiresAt])
+}
+
+// ───────────────────────── payments, returns, payouts ─────────────────────────
+
+model Payment {
+  id         String        @id @default(cuid())
+  orderId    String
+  method     PaymentMethod
+  status     PaymentStatus @default(PENDING)
+  amountFils Int
+  gateway    String? // e.g. checkout.com, telr, stripe
+  gatewayRef String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  order   Order    @relation(fields: [orderId], references: [id])
+  refunds Refund[]
+
+  @@unique([gateway, gatewayRef])
+  @@index([orderId])
+}
+
+model Refund {
+  id         String       @id @default(cuid())
+  paymentId  String
+  returnId   String?
+  amountFils Int
+  status     RefundStatus @default(PENDING)
+  reason     String?
+  gatewayRef String?
+  createdAt  DateTime     @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+  return  Return? @relation(fields: [returnId], references: [id])
+}
+
+model Return {
+  id         String       @id @default(cuid())
+  subOrderId String
+  userId     String
+  status     ReturnStatus @default(REQUESTED)
+  reason     String
+  note       String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  subOrder SubOrder     @relation(fields: [subOrderId], references: [id])
+  user     User         @relation(fields: [userId], references: [id])
+  items    ReturnItem[]
+  refunds  Refund[]
+}
+
+model ReturnItem {
+  id          String @id @default(cuid())
+  returnId    String
+  orderItemId String
+  quantity    Int
+
+  return    Return    @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+}
+
+/// A seller's weekly statement: sales minus commission and fees.
+model Payout {
+  id             String       @id @default(cuid())
+  sellerId       String
+  periodStart    DateTime
+  periodEnd      DateTime
+  grossFils      Int
+  commissionFils Int
+  feesFils       Int          @default(0)
+  netFils        Int
+  status         PayoutStatus @default(DRAFT)
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  seller    Seller     @relation(fields: [sellerId], references: [id])
+  subOrders SubOrder[]
+
+  @@unique([sellerId, periodStart, periodEnd])
+}
+
+// ───────────────────────── reviews & audit ─────────────────────────
+
+model Review {
+  id               String   @id @default(cuid())
+  productId        String
+  userId           String
+  rating           Int // 1-5, enforced by a CHECK constraint in a migration
+  body             String?
+  verifiedPurchase Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([productId, userId])
+}
+
+/// Who changed what and when (prices, refunds, payouts, seller approvals).
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // e.g. "offer.price_changed"
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
