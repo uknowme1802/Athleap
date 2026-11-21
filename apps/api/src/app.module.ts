@@ -1,7 +1,23 @@
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { CatalogModule } from "./catalog/catalog.module";
+import { AuthModule } from "./auth/auth.module";
 
-@Module({ imports: [PrismaModule, CatalogModule], controllers: [HealthController] })
+@Module({
+  imports: [
+    // Default limit for every route; sign-in routes set a stricter one. Off under tests.
+    ThrottlerModule.forRoot({
+      throttlers: [{ limit: 120, ttl: 60_000 }],
+      skipIf: () => process.env.NODE_ENV === "test",
+    }),
+    PrismaModule,
+    CatalogModule,
+    AuthModule,
+  ],
+  controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
 export class AppModule {}

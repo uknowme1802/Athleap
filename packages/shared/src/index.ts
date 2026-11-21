@@ -9,3 +9,4 @@ export const toAed = (fils: number): number => fils / 100;
 export const vatIncluded = (grossFils: number): number =>
   Math.round(grossFils - grossFils / (1 + VAT_RATE));
 export * from "./buybox";
+export * from "./phone";
