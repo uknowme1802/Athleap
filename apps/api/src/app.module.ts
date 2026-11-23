@@ -6,6 +6,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { AuthModule } from "./auth/auth.module";
 import { CartModule } from "./cart/cart.module";
+import { WishlistModule } from "./wishlist/wishlist.module";
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { CartModule } from "./cart/cart.module";
     CatalogModule,
     AuthModule,
     CartModule,
+    WishlistModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
