@@ -181,6 +181,7 @@ model Address {
   longitude Float?
   isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
+  deletedAt DateTime? // archived: hidden from the customer but kept because past orders point at it
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders Order[]
