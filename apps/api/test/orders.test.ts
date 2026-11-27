@@ -68,10 +68,10 @@ describe.skipIf(!process.env.DATABASE_URL)("orders", () => {
     return picked;
   }
 
-  const addToCart = (auth: object, offerId: string, quantity = 1) =>
+  const addToCart = (auth: Record<string, string>, offerId: string, quantity = 1) =>
     request(t.http).post("/cart/items").set(auth).send({ offerId, quantity }).expect(200);
   const stock = async (id: string) => db.offer.findUniqueOrThrow({ where: { id }, select: { stock: true, reserved: true } });
-  const place = (u: { auth: object; addressId: string }, paymentMethod: string) =>
+  const place = (u: { auth: Record<string, string>; addressId: string }, paymentMethod: string) =>
     request(t.http).post("/orders").set(u.auth).send({ addressId: u.addressId, paymentMethod });
 
   it("requires sign-in", async () => {
