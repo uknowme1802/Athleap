@@ -1,5 +1,6 @@
 import { Test } from "@nestjs/testing";
 import { INestApplication } from "@nestjs/common";
+import { PrismaClient } from "@prisma/client";
 import request from "supertest";
 import { AppModule } from "../src/app.module";
 import { SmsSender } from "../src/auth/sms.sender";
@@ -23,6 +24,8 @@ export interface TestApp {
   sms: CapturingSms;
   /** Signs a fresh customer in and returns their id, phone and bearer header. */
   signIn(): Promise<{ phone: string; userId: string; token: string; auth: { Authorization: string } }>;
+  /** A fresh admin: a new user is promoted, then signs in again so the token carries the ADMIN role. */
+  signInAdmin(): Promise<{ phone: string; userId: string; token: string; auth: { Authorization: string } }>;
 }
 
 /** Boots the whole app with a capturing SMS sender. `configure` can override more providers. */
@@ -36,17 +39,27 @@ export async function bootApp(
   const app = mod.createNestApplication();
   await app.init();
   const http = app.getHttpServer();
+  const db = new PrismaClient();
+  const signIn: TestApp["signIn"] = async () => {
+    const phone = newPhone();
+    await request(http).post("/auth/otp/request").send({ phone }).expect(200);
+    const res = await request(http).post("/auth/otp/verify").send({ phone, code: sms.lastCode(phone) }).expect(200);
+    const token = res.body.accessToken as string;
+    const me = await request(http).get("/me").set({ Authorization: `Bearer ${token}` }).expect(200);
+    return { phone, userId: me.body.id as string, token, auth: { Authorization: `Bearer ${token}` } };
+  };
   return {
     app,
     http,
     sms,
-    async signIn() {
-      const phone = newPhone();
-      await request(http).post("/auth/otp/request").send({ phone }).expect(200);
-      const res = await request(http).post("/auth/otp/verify").send({ phone, code: sms.lastCode(phone) }).expect(200);
+    signIn,
+    async signInAdmin() {
+      const first = await signIn();
+      await db.user.update({ where: { id: first.userId }, data: { role: "ADMIN" } });
+      await request(http).post("/auth/otp/request").send({ phone: first.phone }).expect(200);
+      const res = await request(http).post("/auth/otp/verify").send({ phone: first.phone, code: sms.lastCode(first.phone) }).expect(200);
       const token = res.body.accessToken as string;
-      const me = await request(http).get("/me").set({ Authorization: `Bearer ${token}` }).expect(200);
-      return { phone, userId: me.body.id as string, token, auth: { Authorization: `Bearer ${token}` } };
+      return { ...first, token, auth: { Authorization: `Bearer ${token}` } };
     },
   };
 }

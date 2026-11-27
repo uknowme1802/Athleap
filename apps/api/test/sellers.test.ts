@@ -93,11 +93,9 @@ describe.skipIf(!process.env.DATABASE_URL)("seller centre and admin", () => {
     t = await bootApp();
     app = t.app;
 
-    // The seeded admin signs in like anyone else, with an SMS code.
-    const phone = "+971500000000";
-    await request(t.http).post("/auth/otp/request").send({ phone }).expect(200);
-    const res = await request(t.http).post("/auth/otp/verify").send({ phone, code: t.sms.lastCode(phone) }).expect(200);
-    admin = { auth: auth(res.body.accessToken) };
+    const a = await t.signInAdmin();
+    userIds.push(a.userId);
+    admin = { auth: a.auth };
 
     const product = await db.product.findFirstOrThrow({
       where: { isPublished: true, variants: { some: {} } },
