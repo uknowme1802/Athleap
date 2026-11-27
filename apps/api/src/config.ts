@@ -16,6 +16,16 @@ const schema = z.object({
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(5 * 60),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   OTP_MAX_REQUESTS_PER_10_MIN: z.coerce.number().int().positive().default(3),
+  // Search. Without MEILI_URL the API answers searches from the database instead.
+  MEILI_URL: z.string().url().optional(),
+  MEILI_MASTER_KEY: z.string().optional(),
+  // Image storage. Without S3_BUCKET, images are written to UPLOAD_DIR (development only).
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default("me-central-1"),
+  S3_ENDPOINT: z.string().url().optional(), // for MinIO or another S3-compatible store
+  S3_PUBLIC_BASE_URL: z.string().url().optional(), // CDN or bucket URL the browser loads images from
+  UPLOAD_DIR: z.string().default(".uploads"),
+  PUBLIC_API_URL: z.string().url().default("http://localhost:4000"),
 });
 
 export type AppConfig = z.infer<typeof schema>;

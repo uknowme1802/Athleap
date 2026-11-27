@@ -9,6 +9,7 @@ import { CartModule } from "./cart/cart.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 import { AddressesModule } from "./addresses/addresses.module";
 import { OrdersModule } from "./orders/orders.module";
+import { SearchModule } from "./search/search.module";
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { OrdersModule } from "./orders/orders.module";
     WishlistModule,
     AddressesModule,
     OrdersModule,
+    SearchModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

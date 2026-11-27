@@ -11,6 +11,7 @@ import { OrderStatus, PaymentMethod, Prisma } from "@prisma/client";
 import { randomInt } from "node:crypto";
 import { availableQty, COD_MAX_TOTAL_FILS, isBuyable, orderTotals } from "@looma/shared";
 import { PrismaService } from "../prisma/prisma.service";
+import { SearchIndexer } from "../search/search.indexer";
 import { RESERVATION_MINUTES } from "./orders.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -91,7 +92,20 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(OrdersService.name);
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly search: SearchIndexer,
+  ) {}
+
+  /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
+  private async touchSearch(orderId: string) {
+    try {
+      const items = await this.db.orderItem.findMany({ where: { subOrder: { orderId } }, select: { offerId: true } });
+      await this.search.queueOffers(items.map((i) => i.offerId));
+    } catch (e) {
+      this.log.warn(`Could not queue search update for order ${orderId}: ${e}`);
+    }
+  }
 
   onModuleInit() {
     // Tests drive the sweep themselves.
@@ -119,6 +133,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     for (let attempt = 0; ; attempt++) {
       try {
         const orderId = await this.db.$transaction((tx) => this.checkoutTx(tx, userId, input));
+        await this.touchSearch(orderId);
         return this.getById(orderId);
       } catch (e) {
         if (isNumberCollision(e) && attempt < 2) continue; // an order number clashed; try another
@@ -176,6 +191,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       return this.cancelPlacedCod(tx, order.id);
     });
     if (!done) throw new ConflictException("This order can no longer be cancelled here. Please contact support.");
+    await this.touchSearch(order.id);
     return this.get(userId, number);
   }
 
@@ -187,7 +203,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
    * "not_payable" means the order was cancelled or expired first; the caller must refund.
    */
   async markPaid(orderId: string, gatewayRef?: string): Promise<"placed" | "already_placed" | "not_payable"> {
-    return this.db.$transaction(async (tx) => {
+    const result = await this.db.$transaction(async (tx) => {
       if (await this.placeOrder(tx, orderId, "Payment received")) {
         await tx.payment.updateMany({
           where: { orderId, status: "PENDING" },
@@ -198,6 +214,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       const o = await tx.order.findUnique({ where: { id: orderId }, select: { status: true } });
       return o && o.status !== "PENDING_PAYMENT" && o.status !== "CANCELLED" ? "already_placed" : "not_payable";
     });
+    if (result === "placed") await this.touchSearch(orderId);
+    return result;
   }
 
   /** Cancels orders whose payment window has passed and releases their held stock. */
@@ -210,7 +228,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     let expired = 0;
     for (const { orderId } of due) {
       const ok = await this.db.$transaction((tx) => this.releaseOrder(tx, orderId, "EXPIRED", "Payment window expired"));
-      if (ok) expired++;
+      if (ok) {
+        expired++;
+        await this.touchSearch(orderId);
+      }
     }
     return expired;
   }
