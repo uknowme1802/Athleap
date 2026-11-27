@@ -1,9 +1,9 @@
-// Placeholder product imagery drawn as SVG so the demo needs no photos.
-// Swap for real product photos (seller uploads) when going live.
+// Artwork shown for products that have no uploaded photo yet.
+// Products with photos use ProductImage, which prefers the photo.
 
-import type { CategoryId } from "@/lib/data";
+import type { ArtCategory } from "@/lib/art";
 
-const shapes: Record<CategoryId, (a: string, b: string) => React.ReactNode> = {
+const shapes: Record<ArtCategory, (a: string, b: string) => React.ReactNode> = {
   shoes: (a, b) => (
     <g>
       <path d="M40 128c0-10 6-18 16-20l38-8c10-2 18-10 24-20l6-10c4-6 12-8 18-4l10 8c10 8 22 12 34 12h14c12 0 22 10 22 22v8c0 8-6 14-14 14H54c-8 0-14-2-14-2z" fill={a} />
@@ -68,7 +68,7 @@ export default function ProductArt({
   label,
   className,
 }: {
-  category: CategoryId;
+  category: ArtCategory;
   colors: [string, string];
   label?: string;
   className?: string;

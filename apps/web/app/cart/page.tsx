@@ -1,21 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { getBrand, getProductById, getSeller } from "@/lib/data";
+import { useState } from "react";
+import { orderTotals } from "@looma/shared";
+import type { CartLine } from "@looma/api-client";
 import { aed } from "@/lib/format";
-import { offerFor, totals, useStore } from "@/lib/store";
-import ProductArt from "@/components/ProductArt";
+import { errorText, useStore } from "@/lib/store";
+import ProductImage from "@/components/ProductImage";
 
 export default function CartPage() {
-  const { ready, cart, setQty, removeFromCart, toggleWishlist } = useStore();
+  const { ready, cart, setQty, removeFromCart, toggleWishlist, wishlist } = useStore();
+  const [error, setError] = useState<string | null>(null);
+
   if (!ready) return <div className="container section">Loading…</div>;
 
-  const lines = cart
-    .map((i) => ({ i, p: getProductById(i.productId), o: offerFor(i) }))
-    .filter((x) => x.p && x.o) as { i: (typeof cart)[number]; p: NonNullable<ReturnType<typeof getProductById>>; o: NonNullable<ReturnType<typeof offerFor>> }[];
-  const t = totals(lines.map((l) => ({ price: l.o.price, qty: l.i.qty })));
-
-  if (lines.length === 0)
+  if (cart.lines.length === 0)
     return (
       <div className="container section empty">
         <h1>Your cart is empty</h1>
@@ -24,55 +23,66 @@ export default function CartPage() {
       </div>
     );
 
+  const t = orderTotals(cart.subtotalFils, "CARD");
+  const run = (fn: () => Promise<void>) => fn().then(() => setError(null), (e) => setError(errorText(e)));
+  const moveToWishlist = (l: CartLine) =>
+    run(async () => {
+      if (!wishlist.includes(l.product.slug)) await toggleWishlist(l.product.slug);
+      await removeFromCart(l.offerId);
+    });
+
   return (
     <div className="container section">
-      <h1>Cart <span className="muted">({lines.reduce((s, l) => s + l.i.qty, 0)} items)</span></h1>
+      <h1>Cart <span className="muted">({cart.itemCount} items)</span></h1>
+      {error && <div className="error">{error}</div>}
+      {cart.hasIssues && (
+        <div className="notice">Some items changed since you added them. Update or remove the highlighted ones to continue.</div>
+      )}
       <div className="cart">
         <div className="cart-lines">
-          {lines.map(({ i, p, o }) => {
-            const s = getSeller(i.sellerId)!;
-            return (
-              <div className="cart-line" key={`${i.productId}-${i.sellerId}-${i.size}`}>
-                <Link href={`/product/${p.slug}`} className="cart-img"><ProductArt category={p.category} colors={p.colors} /></Link>
-                <div className="grow">
-                  <div className="card-brand">{getBrand(p.brandId)!.name}</div>
-                  <Link href={`/product/${p.slug}`} className="card-name">{p.name}</Link>
-                  <div className="muted small">Size {i.size} · {p.colorName}</div>
-                  <div className="muted small">Sold by {s.firstParty ? "Looma" : s.name} · {o.express ? "Express, get it tomorrow" : "Delivery in 2–4 days"}</div>
-                  <div className="cart-actions">
-                    <div className="qty sm">
-                      <button onClick={() => setQty(i, i.qty - 1)} aria-label="Decrease">−</button>
-                      <span>{i.qty}</span>
-                      <button onClick={() => setQty(i, i.qty + 1)} aria-label="Increase">+</button>
-                    </div>
-                    <button className="link-btn" onClick={() => { toggleWishlist(p.id); removeFromCart(i); }}>Move to wishlist</button>
-                    <button className="link-btn" onClick={() => removeFromCart(i)}>Remove</button>
-                  </div>
+          {cart.lines.map((l) => (
+            <div className="cart-line" key={l.offerId}>
+              <Link href={`/product/${l.product.slug}`} className="cart-img">
+                <ProductImage images={l.product.image ? [l.product.image] : []} category={null} colour={l.product.colour} label={l.product.title} />
+              </Link>
+              <div className="grow">
+                <div className="card-brand">{l.product.brand}</div>
+                <Link href={`/product/${l.product.slug}`} className="card-name">{l.product.title}</Link>
+                <div className="muted small">Size {l.product.size} · {l.product.colour}</div>
+                <div className="muted small">
+                  Sold by {l.seller.isLooma ? "Looma" : l.seller.name} · {l.express ? "Express, get it tomorrow" : "Delivery in 2–4 days"}
                 </div>
-                <strong>{aed(o.price * i.qty)}</strong>
+                {l.issue === "UNAVAILABLE" && <div className="warn small">No longer available. Remove it to continue.</div>}
+                {l.issue === "LOW_STOCK" && <div className="warn small">Only {l.available} left. Lower the quantity to continue.</div>}
+                <div className="cart-actions">
+                  <div className="qty sm">
+                    <button onClick={() => run(() => setQty(l.offerId, l.quantity - 1))} aria-label="Decrease" disabled={l.quantity <= 1}>−</button>
+                    <span>{l.quantity}</span>
+                    <button onClick={() => run(() => setQty(l.offerId, l.quantity + 1))} aria-label="Increase">+</button>
+                  </div>
+                  <button className="link-btn" onClick={() => moveToWishlist(l)}>Move to wishlist</button>
+                  <button className="link-btn" onClick={() => run(() => removeFromCart(l.offerId))}>Remove</button>
+                </div>
               </div>
-            );
-          })}
+              <strong>{aed(l.lineTotalFils)}</strong>
+            </div>
+          ))}
         </div>
-        <Summary t={t}>
-          <Link href="/checkout" className="btn btn-primary block">Checkout</Link>
-        </Summary>
+        <aside className="summary">
+          <h3>Order summary</h3>
+          <div className="row-between"><span>Subtotal</span><span>{aed(t.subtotalFils)}</span></div>
+          <div className="row-between"><span>Delivery</span><span>{t.deliveryFeeFils === 0 ? "Free" : aed(t.deliveryFeeFils)}</span></div>
+          {t.deliveryFeeFils > 0 && <div className="muted small">Add {aed(15_000 - t.subtotalFils)} more for free delivery</div>}
+          <hr />
+          <div className="row-between total"><span>Total</span><span>{aed(t.totalFils)}</span></div>
+          <div className="muted small">Includes VAT of {aed(t.vatFils)}</div>
+          {cart.hasIssues ? (
+            <button className="btn btn-primary block" disabled>Checkout</button>
+          ) : (
+            <Link href="/checkout" className="btn btn-primary block">Checkout</Link>
+          )}
+        </aside>
       </div>
     </div>
-  );
-}
-
-function Summary({ t, children }: { t: ReturnType<typeof totals>; children?: React.ReactNode }) {
-  return (
-    <aside className="summary">
-      <h3>Order summary</h3>
-      <div className="row-between"><span>Subtotal</span><span>{aed(t.subtotal)}</span></div>
-      <div className="row-between"><span>Delivery</span><span>{t.shipping === 0 ? "Free" : aed(t.shipping)}</span></div>
-      {t.shipping > 0 && <div className="muted small">Add {aed(150 - t.subtotal)} more for free delivery</div>}
-      <hr />
-      <div className="row-between total"><span>Total</span><span>{aed(t.total)}</span></div>
-      <div className="muted small">Includes VAT of {aed(t.vat)}</div>
-      {children}
-    </aside>
   );
 }

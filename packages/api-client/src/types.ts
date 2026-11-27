@@ -1,0 +1,297 @@
+// Shapes of what the Looma API sends and accepts. Prices are integer fils (100 fils = AED 1).
+
+export type Gender = "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+export type PaymentMethod = "CARD" | "APPLE_PAY" | "GOOGLE_PAY" | "PAY_LATER" | "CASH_ON_DELIVERY";
+export type OfferStatus = "PENDING_REVIEW" | "ACTIVE" | "PAUSED" | "REJECTED";
+export type SellerStatus = "PENDING" | "APPROVED" | "SUSPENDED" | "REJECTED";
+
+export interface Page<T> {
+  total: number;
+  page: number;
+  limit: number;
+  items: T[];
+}
+
+// ───────────── auth ─────────────
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+  /** Seconds until the access token expires. */
+  expiresIn: number;
+}
+
+export interface Me {
+  id: string;
+  phone: string;
+  email: string | null;
+  name: string | null;
+  role: "CUSTOMER" | "SELLER_STAFF" | "ADMIN";
+  hasPassword: boolean;
+  sellers: { id: string; slug: string; businessName: string; status: SellerStatus; role: string }[];
+}
+
+export interface SignedIn extends Tokens {
+  isNewUser: boolean;
+  user: Me;
+}
+
+// ───────────── catalog ─────────────
+
+export interface Brand {
+  slug: string;
+  name: string;
+  tagline: string | null;
+  logoUrl: string | null;
+  productCount: number;
+}
+
+export interface Category {
+  slug: string;
+  name: string;
+  parentSlug: string | null;
+  productCount: number;
+}
+
+export interface ProductSummary {
+  slug: string;
+  title: string;
+  gender: Gender;
+  brand: { slug: string; name: string };
+  category: { slug: string; name: string };
+  images: string[];
+  colour: string | null;
+  priceFils: number;
+  wasPriceFils: number | null;
+  buyBoxSeller: string;
+  sellerCount: number;
+  express: boolean;
+  sizesInStock: string[];
+}
+
+export interface PublicOffer {
+  offerId: string;
+  seller: { slug: string; name: string; isLooma: boolean; rating: number | null };
+  priceFils: number;
+  wasPriceFils: number | null;
+  available: number;
+  express: boolean;
+}
+
+export interface ProductDetail {
+  slug: string;
+  title: string;
+  description: string | null;
+  gender: Gender;
+  brand: { slug: string; name: string };
+  category: { slug: string; name: string };
+  images: string[];
+  sizeChart: unknown;
+  buyBox: PublicOffer | null;
+  variants: {
+    variantId: string;
+    sku: string;
+    colour: string;
+    size: string;
+    inStock: boolean;
+    buyBox: PublicOffer | null;
+    offers: PublicOffer[];
+  }[];
+}
+
+export interface SellerProfile {
+  slug: string;
+  name: string;
+  isLooma: boolean;
+  rating: number | null;
+  productCount: number;
+}
+
+export interface ProductQuery {
+  q?: string;
+  gender?: string[];
+  category?: string[];
+  brand?: string[];
+  seller?: string[];
+  size?: string[];
+  slug?: string[];
+  /** AED */
+  minPrice?: number;
+  maxPrice?: number;
+  sale?: boolean;
+  express?: boolean;
+  sort?: "relevance" | "newest" | "price_asc" | "price_desc";
+  page?: number;
+  limit?: number;
+}
+
+export interface SearchResult extends Page<ProductSummary> {
+  engine: "meilisearch" | "database";
+  facets: Record<string, Record<string, number>>;
+}
+
+// ───────────── cart, wishlist, addresses, orders ─────────────
+
+export interface CartLine {
+  offerId: string;
+  quantity: number;
+  available: number;
+  issue: "UNAVAILABLE" | "LOW_STOCK" | null;
+  priceFils: number;
+  wasPriceFils: number | null;
+  lineTotalFils: number;
+  express: boolean;
+  seller: { slug: string; name: string; isLooma: boolean };
+  product: { slug: string; title: string; brand: string; colour: string; size: string; image: string | null };
+}
+
+export interface Cart {
+  lines: CartLine[];
+  itemCount: number;
+  subtotalFils: number;
+  hasIssues: boolean;
+}
+
+export interface WishlistCard {
+  slug: string;
+  title: string;
+  brand: { slug: string; name: string };
+  image: string | null;
+  colour: string | null;
+  inStock: boolean;
+  priceFils: number | null;
+  wasPriceFils: number | null;
+  savedAt: string;
+}
+
+export interface Address {
+  id: string;
+  label: string | null;
+  fullName: string;
+  phone: string;
+  emirate: string;
+  area: string;
+  building: string;
+  flat: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  isDefault: boolean;
+}
+
+export interface NewAddress {
+  label?: string | null;
+  fullName: string;
+  phone: string;
+  emirate: string;
+  area: string;
+  building: string;
+  flat?: string | null;
+  isDefault?: boolean;
+}
+
+export interface Order {
+  number: string;
+  status: string;
+  paymentMethod: PaymentMethod;
+  subtotalFils: number;
+  discountFils: number;
+  deliveryFeeFils: number;
+  codFeeFils: number;
+  totalFils: number;
+  vatFils: number;
+  createdAt: string;
+  placedAt: string | null;
+  paymentExpiresAt: string | null;
+  address: { fullName: string; phone: string; emirate: string; area: string; building: string; flat: string | null };
+  parcels: {
+    seller: { slug: string; name: string; isLooma: boolean };
+    status: string;
+    subtotalFils: number;
+    carrier: string | null;
+    trackingNumber: string | null;
+    shippedAt: string | null;
+    deliveredAt: string | null;
+    items: { offerId: string; title: string; unitPriceFils: number; quantity: number; lineTotalFils: number }[];
+  }[];
+  history: { status: string; note: string | null; at: string }[];
+}
+
+export interface OrderSummary {
+  number: string;
+  status: string;
+  totalFils: number;
+  createdAt: string;
+  itemCount: number;
+  titles: string[];
+}
+
+// ───────────── seller centre ─────────────
+
+export interface SellerAccount {
+  slug: string;
+  businessName: string;
+  status: SellerStatus;
+  isLooma: boolean;
+  commissionBps: number;
+  tradeLicenceNo: string | null;
+  vatNumber: string | null;
+  bankName: string | null;
+  iban: string | null;
+  role: string;
+  offerCounts?: Partial<Record<OfferStatus, number>>;
+  brandAuthorisations?: { id: string; brand: { slug: string; name: string }; status: "APPROVED" | "PENDING"; evidenceUrl: string | null }[];
+}
+
+export interface SellerApplication {
+  businessName: string;
+  tradeLicenceNo: string;
+  vatNumber?: string;
+  bankName?: string;
+  iban?: string;
+}
+
+export interface SellerOffer {
+  id: string;
+  status: OfferStatus;
+  priceFils: number;
+  wasPriceFils: number | null;
+  stock: number;
+  reserved: number;
+  express: boolean;
+  sku: string;
+  colour: string;
+  size: string;
+  product: { slug: string; title: string; brand: string };
+  updatedAt: string;
+}
+
+export interface CatalogVariant {
+  sku: string;
+  barcode: string | null;
+  colour: string;
+  size: string;
+  product: { slug: string; title: string; brand: string };
+  myOffer: { id: string; status: OfferStatus; priceFils: number; stock: number } | null;
+}
+
+export interface BulkResult {
+  total: number;
+  created: number;
+  updated: number;
+  failed: number;
+  errors: { row: number; sku: string; error: string }[];
+}
+
+export interface OfferPatch {
+  priceFils?: number;
+  wasPriceFils?: number | null;
+  stock?: number;
+  express?: boolean;
+  status?: "ACTIVE" | "PAUSED";
+}
+
+export interface UploadedImage {
+  id: string;
+  url: string;
+  sizes: { width: number; height: number; url: string }[];
+}

@@ -1,20 +1,34 @@
-import { notFound } from "next/navigation";
-import { getBrand, getProduct, products } from "@/lib/data";
+import type { Metadata } from "next";
 import ProductView from "@/components/ProductView";
+import { serverApi } from "@/lib/api";
+import { load } from "@/lib/server";
+import { ApiError } from "@looma/api-client";
+import { notFound } from "next/navigation";
 
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = getProduct(slug);
-  return { title: p ? `${p.name} | Looma` : "Product | Looma" };
+  try {
+    const p = await serverApi.catalog.product(slug);
+    return { title: `${p.title} | Looma`, description: p.description ?? undefined };
+  } catch {
+    return { title: "Product | Looma" };
+  }
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const p = getProduct(slug);
-  if (!p || !getBrand(p.brandId)) notFound();
-  return <ProductView slug={slug} />;
+  let product;
+  try {
+    product = await serverApi.catalog.product(slug);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) notFound();
+    throw e;
+  }
+  const related = await load(
+    serverApi.catalog.products({ category: [product.category.slug], gender: [product.gender.toLowerCase()], limit: 9 }),
+    { total: 0, page: 1, limit: 9, items: [] },
+  );
+  return <ProductView product={product} related={related.data.items.filter((x) => x.slug !== slug).slice(0, 8)} />;
 }

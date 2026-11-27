@@ -1,117 +1,189 @@
 "use client";
 
-// Client-side cart, wishlist and order store kept in localStorage.
-// In production this moves to the backend API so it syncs across web and the mobile app.
+// Cart and wishlist. Signed in, they live on the server (so they follow the customer to any device
+// and to the mobile app). As a guest they live in this browser, and are merged into the account
+// the moment the visitor signs in.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getProductById, type Offer } from "./data";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, type Cart } from "@looma/api-client";
+import { api } from "./api";
+import { useAuth } from "./auth";
 
-export interface CartItem {
-  productId: string;
-  sellerId: string;
-  size: string;
-  qty: number;
+const GUEST_KEY = "looma.guest.v1";
+/** The API allows at most this many of one item. */
+export const MAX_LINE_QTY = 10;
+
+interface GuestData {
+  cart: { offerId: string; quantity: number }[];
+  wishlist: string[];
 }
 
-export interface Order {
-  id: string;
-  createdAt: string;
-  items: (CartItem & { price: number; name: string })[];
-  subtotal: number;
-  shipping: number;
-  vat: number;
-  total: number;
-  payment: "card" | "cod";
-  address: { name: string; phone: string; emirate: string; area: string; street: string };
+const EMPTY_CART: Cart = { lines: [], itemCount: 0, subtotalFils: 0, hasIssues: false };
+
+function readGuest(): GuestData {
+  try {
+    const g = JSON.parse(localStorage.getItem(GUEST_KEY) ?? "null");
+    return { cart: Array.isArray(g?.cart) ? g.cart : [], wishlist: Array.isArray(g?.wishlist) ? g.wishlist : [] };
+  } catch {
+    return { cart: [], wishlist: [] };
+  }
+}
+function writeGuest(g: GuestData) {
+  try {
+    localStorage.setItem(GUEST_KEY, JSON.stringify(g));
+  } catch {
+    /* private mode */
+  }
 }
 
 interface StoreValue {
   ready: boolean;
-  cart: CartItem[];
+  cart: Cart;
+  /** Slugs of saved products. */
   wishlist: string[];
-  orders: Order[];
-  addToCart: (item: Omit<CartItem, "qty">, qty?: number) => void;
-  setQty: (item: CartItem, qty: number) => void;
-  removeFromCart: (item: CartItem) => void;
-  clearCart: () => void;
-  toggleWishlist: (productId: string) => void;
-  placeOrder: (o: Omit<Order, "id" | "createdAt">) => Order;
+  /** Adds units. Rejects with an ApiError whose message can be shown to the shopper. */
+  addToCart: (offerId: string, quantity?: number) => Promise<void>;
+  setQty: (offerId: string, quantity: number) => Promise<void>;
+  removeFromCart: (offerId: string) => Promise<void>;
+  reloadCart: () => Promise<void>;
+  toggleWishlist: (slug: string) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-const KEY = "looma.store.v1";
-const same = (a: CartItem, b: Omit<CartItem, "qty">) =>
-  a.productId === b.productId && a.sellerId === b.sellerId && a.size === b.size;
-
-export function offerFor(item: Pick<CartItem, "productId" | "sellerId">): Offer | undefined {
-  return getProductById(item.productId)?.offers.find((o) => o.sellerId === item.sellerId);
-}
-
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const { ready: authReady, signedIn } = useAuth();
   const [ready, setReady] = useState(false);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<Cart>(EMPTY_CART);
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const guest = useRef<GuestData>({ cart: [], wishlist: [] });
 
+  /** Reads the cart for whoever is browsing. */
+  const reloadCart = useCallback(async () => {
+    if (signedIn) {
+      setCart(await api().cart.get());
+      return;
+    }
+    if (guest.current.cart.length === 0) return setCart(EMPTY_CART);
+    const priced = await api().cart.preview(guest.current.cart);
+    if (priced.skipped.length) {
+      // Offers that no longer exist are dropped from the browser cart.
+      guest.current = { ...guest.current, cart: guest.current.cart.filter((c) => !priced.skipped.includes(c.offerId)) };
+      writeGuest(guest.current);
+    }
+    setCart(priced);
+  }, [signedIn]);
+
+  // Load, and merge the guest's things into the account when they sign in.
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
-        setCart(s.cart ?? []);
-        setWishlist(s.wishlist ?? []);
-        setOrders(s.orders ?? []);
+    if (!authReady) return;
+    let live = true;
+    (async () => {
+      guest.current = readGuest();
+      try {
+        if (signedIn) {
+          const g = guest.current;
+          if (g.cart.length) await api().cart.merge(g.cart).catch(() => undefined);
+          if (g.wishlist.length) await api().wishlist.merge(g.wishlist).catch(() => undefined);
+          if (g.cart.length || g.wishlist.length) {
+            guest.current = { cart: [], wishlist: [] };
+            writeGuest(guest.current);
+          }
+          const [c, w] = await Promise.all([api().cart.get(), api().wishlist.list()]);
+          if (live) {
+            setCart(c);
+            setWishlist(w.items.map((i) => i.slug));
+          }
+        } else {
+          if (live) setWishlist(guest.current.wishlist);
+          await reloadCart();
+        }
+      } catch {
+        /* the API is unreachable: show an empty cart rather than crash */
       }
-    } catch {}
-    setReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ cart, wishlist, orders }));
-    } catch {}
-  }, [ready, cart, wishlist, orders]);
-
-  const addToCart = useCallback((item: Omit<CartItem, "qty">, qty = 1) => {
-    setCart((c) => {
-      const found = c.find((x) => same(x, item));
-      if (found) return c.map((x) => (same(x, item) ? { ...x, qty: Math.min(10, x.qty + qty) } : x));
-      return [...c, { ...item, qty }];
-    });
-  }, []);
-
-  const setQty = useCallback((item: CartItem, qty: number) => {
-    setCart((c) => c.map((x) => (same(x, item) ? { ...x, qty: Math.max(1, Math.min(10, qty)) } : x)));
-  }, []);
-
-  const removeFromCart = useCallback((item: CartItem) => {
-    setCart((c) => c.filter((x) => !same(x, item)));
-  }, []);
-
-  const clearCart = useCallback(() => setCart([]), []);
-
-  const toggleWishlist = useCallback((id: string) => {
-    setWishlist((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]));
-  }, []);
-
-  const placeOrder = useCallback((o: Omit<Order, "id" | "createdAt">) => {
-    const order: Order = {
-      ...o,
-      id: "LM" + Date.now().toString().slice(-8),
-      createdAt: new Date().toISOString(),
+      if (live) setReady(true);
+    })();
+    return () => {
+      live = false;
     };
-    setOrders((prev) => [order, ...prev]);
-    setCart([]);
-    return order;
-  }, []);
+  }, [authReady, signedIn, reloadCart]);
 
-  const value = useMemo(
-    () => ({ ready, cart, wishlist, orders, addToCart, setQty, removeFromCart, clearCart, toggleWishlist, placeOrder }),
-    [ready, cart, wishlist, orders, addToCart, setQty, removeFromCart, clearCart, toggleWishlist, placeOrder]
+  const addToCart = useCallback(
+    async (offerId: string, quantity = 1) => {
+      if (signedIn) {
+        setCart(await api().cart.add(offerId, quantity));
+        return;
+      }
+      // Guests are checked against live stock before the item is kept.
+      const have = guest.current.cart.find((c) => c.offerId === offerId)?.quantity ?? 0;
+      const target = have + quantity;
+      if (target > MAX_LINE_QTY) throw new ApiError(409, `You can buy at most ${MAX_LINE_QTY} of an item`);
+      const next = [...guest.current.cart.filter((c) => c.offerId !== offerId), { offerId, quantity: target }];
+      const priced = await api().cart.preview(next);
+      const line = priced.lines.find((l) => l.offerId === offerId);
+      if (!line || line.issue === "UNAVAILABLE") throw new ApiError(409, "This item is no longer available");
+      if (line.issue === "LOW_STOCK") throw new ApiError(409, `Only ${line.available} left in stock`);
+      guest.current = { ...guest.current, cart: next };
+      writeGuest(guest.current);
+      setCart(priced);
+    },
+    [signedIn],
   );
 
+  const setQty = useCallback(
+    async (offerId: string, quantity: number) => {
+      const q = Math.max(1, Math.min(MAX_LINE_QTY, quantity));
+      if (signedIn) {
+        setCart(await api().cart.setQuantity(offerId, q));
+        return;
+      }
+      const next = guest.current.cart.map((c) => (c.offerId === offerId ? { ...c, quantity: q } : c));
+      const priced = await api().cart.preview(next);
+      const line = priced.lines.find((l) => l.offerId === offerId);
+      if (line?.issue === "LOW_STOCK") throw new ApiError(409, `Only ${line.available} left in stock`);
+      guest.current = { ...guest.current, cart: next };
+      writeGuest(guest.current);
+      setCart(priced);
+    },
+    [signedIn],
+  );
+
+  const removeFromCart = useCallback(
+    async (offerId: string) => {
+      if (signedIn) {
+        setCart(await api().cart.remove(offerId));
+        return;
+      }
+      guest.current = { ...guest.current, cart: guest.current.cart.filter((c) => c.offerId !== offerId) };
+      writeGuest(guest.current);
+      await reloadCart();
+    },
+    [signedIn, reloadCart],
+  );
+
+  const toggleWishlist = useCallback(
+    async (slug: string) => {
+      const saved = wishlist.includes(slug);
+      const next = saved ? wishlist.filter((s) => s !== slug) : [...wishlist, slug];
+      setWishlist(next); // show the change straight away
+      try {
+        if (signedIn) await (saved ? api().wishlist.remove(slug) : api().wishlist.add(slug));
+        else {
+          guest.current = { ...guest.current, wishlist: next };
+          writeGuest(guest.current);
+        }
+      } catch (e) {
+        setWishlist(wishlist); // put it back if the server said no
+        throw e;
+      }
+    },
+    [signedIn, wishlist],
+  );
+
+  const value = useMemo(
+    () => ({ ready, cart, wishlist, addToCart, setQty, removeFromCart, reloadCart, toggleWishlist }),
+    [ready, cart, wishlist, addToCart, setQty, removeFromCart, reloadCart, toggleWishlist],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
@@ -121,11 +193,8 @@ export function useStore() {
   return v;
 }
 
-/** UAE: 5% VAT, free shipping over AED 150, otherwise AED 15. Prices shown include VAT. */
-export function totals(items: { price: number; qty: number }[]) {
-  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const shipping = subtotal === 0 || subtotal >= 150 ? 0 : 15;
-  const total = subtotal + shipping;
-  const vat = Math.round((total - total / 1.05) * 100) / 100;
-  return { subtotal, shipping, vat, total };
+/** Message to show a shopper for a failed action. */
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError) return e.message;
+  return "Something went wrong. Please check your connection and try again.";
 }

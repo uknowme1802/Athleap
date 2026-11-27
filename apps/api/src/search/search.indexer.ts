@@ -116,7 +116,7 @@ export class SearchIndexer implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (!this.meili.enabled) return;
-    this.reindexAll().catch((e) => this.log.error(`Initial search index build failed: ${e}`));
+    this.reindexAll().catch((e) => this.log.warn(`Initial search index build skipped (is Meilisearch running?): ${e}`));
     this.fullTimer = setInterval(() => {
       this.reindexAll().catch((e) => this.log.error(`Search reindex failed: ${e}`));
     }, FULL_REINDEX_EVERY_MS);

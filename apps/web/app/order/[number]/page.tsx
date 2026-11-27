@@ -1,0 +1,118 @@
+"use client";
+
+import Link from "next/link";
+import { use, useCallback, useEffect, useState } from "react";
+import { ApiError, type Order } from "@looma/api-client";
+import { api } from "@/lib/api";
+import { aed } from "@/lib/format";
+import { errorText } from "@/lib/store";
+import RequireSignIn from "@/components/RequireSignIn";
+
+const STATUS_TEXT: Record<string, string> = {
+  PENDING_PAYMENT: "Waiting for payment",
+  PLACED: "Order placed",
+  CONFIRMED: "Confirmed",
+  PARTIALLY_SHIPPED: "Partly shipped",
+  SHIPPED: "On its way",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+  REFUNDED: "Refunded",
+};
+
+export default function OrderPage({ params }: { params: Promise<{ number: string }> }) {
+  const { number } = use(params);
+  return (
+    <RequireSignIn message="Sign in to see your order.">
+      <OrderView number={number} />
+    </RequireSignIn>
+  );
+}
+
+function OrderView({ number }: { number: string }) {
+  const [order, setOrder] = useState<Order | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api()
+      .orders.get(number)
+      .then((o) => live && setOrder(o))
+      .catch((e) => {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 404) setMissing(true);
+        else setError(errorText(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [number]);
+
+  const cancel = useCallback(async () => {
+    if (!confirm("Cancel this order?")) return;
+    setBusy(true);
+    try {
+      setOrder(await api().orders.cancel(number));
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }, [number]);
+
+  if (missing)
+    return (
+      <div className="container section empty">
+        <h1>Order not found</h1>
+        <Link href="/orders" className="btn btn-primary">My orders</Link>
+      </div>
+    );
+  if (!order) return <div className="container section">{error ? <div className="error">{error}</div> : "Loading…"}</div>;
+
+  const placed = order.status !== "CANCELLED" && order.status !== "PENDING_PAYMENT";
+  const canCancel = order.paymentMethod === "CASH_ON_DELIVERY" && order.status === "PLACED" && order.parcels.every((p) => p.status === "PENDING");
+  const a = order.address;
+  return (
+    <div className="container section narrow">
+      <div className="success">
+        {placed && <div className="check-circle">✓</div>}
+        <h1>{placed ? "Thanks, your order is placed" : (STATUS_TEXT[order.status] ?? order.status)}</h1>
+        <p className="muted">
+          Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : "Online payment"} · {STATUS_TEXT[order.status] ?? order.status}
+        </p>
+      </div>
+      {error && <div className="error">{error}</div>}
+      <div className="panel">
+        <h3>Delivering to</h3>
+        <p>{a.fullName}, {a.flat ? `${a.flat}, ` : ""}{a.building}, {a.area}, {a.emirate} · {a.phone}</p>
+        {order.parcels.map((p) => (
+          <div key={p.seller.slug}>
+            <hr />
+            <div className="row-between small">
+              <strong>Sold by {p.seller.isLooma ? "Looma" : p.seller.name}</strong>
+              <span className="tag">{p.status.charAt(0) + p.status.slice(1).toLowerCase()}</span>
+            </div>
+            {p.trackingNumber && <div className="muted small">{p.carrier} tracking {p.trackingNumber}</div>}
+            {p.items.map((i) => (
+              <div key={i.offerId} className="row-between small">
+                <span>{i.quantity} × {i.title}</span><span>{aed(i.lineTotalFils)}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        <hr />
+        <div className="row-between small"><span>Subtotal</span><span>{aed(order.subtotalFils)}</span></div>
+        <div className="row-between small"><span>Delivery</span><span>{order.deliveryFeeFils ? aed(order.deliveryFeeFils) : "Free"}</span></div>
+        {order.codFeeFils > 0 && <div className="row-between small"><span>Cash on delivery fee</span><span>{aed(order.codFeeFils)}</span></div>}
+        <div className="row-between total"><span>Total</span><span>{aed(order.totalFils)}</span></div>
+        <div className="muted small">Includes VAT of {aed(order.vatFils)}</div>
+      </div>
+      <div className="row-between wrap" style={{ marginTop: 16 }}>
+        <Link href="/shop" className="btn btn-primary">Continue shopping</Link>
+        {canCancel && <button className="btn btn-ghost" onClick={cancel} disabled={busy}>Cancel order</button>}
+      </div>
+    </div>
+  );
+}

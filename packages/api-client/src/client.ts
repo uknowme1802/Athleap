@@ -1,0 +1,209 @@
+import type * as T from "./types";
+
+/** Where the client keeps the sign-in tokens. The website uses localStorage; the mobile app will use secure storage. */
+export interface TokenStore {
+  get(): T.Tokens | null;
+  set(tokens: T.Tokens | null): void;
+}
+
+export interface ClientOptions {
+  /** e.g. https://api.looma.ae/v1 */
+  baseUrl: string;
+  tokens?: TokenStore;
+  fetch?: typeof fetch;
+  /** Called when the session cannot be renewed, so the app can show the sign-in screen. */
+  onSignedOut?: () => void;
+}
+
+/** An error response from the API, with the plain-language message it sent. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    /** Per-field problems for a 400, e.g. [{ field: "phone", message: "..." }]. */
+    readonly errors: { field?: string; message: string }[] = [],
+    /** The whole response body, for details such as cart issues on a 409. */
+    readonly body: unknown = undefined,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+type Query = Record<string, string | number | boolean | string[] | undefined>;
+
+/** Turns `{ brand: ["a","b"], sale: true, minPrice: 100 }` into `brand=a,b&sale=true&minPrice=100`. */
+export function toQueryString(q: Query = {}): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) {
+    if (v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
+    p.set(k, Array.isArray(v) ? v.join(",") : String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export function createApiClient(opts: ClientOptions) {
+  const base = opts.baseUrl.replace(/\/+$/, "");
+  const doFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  let refreshing: Promise<boolean> | null = null;
+
+  async function send(method: string, path: string, body: unknown, auth: boolean): Promise<Response> {
+    const headers: Record<string, string> = {};
+    let payload: BodyInit | undefined;
+    if (body instanceof FormData) payload = body;
+    else if (body !== undefined) {
+      headers["content-type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+    const access = opts.tokens?.get()?.accessToken;
+    if (auth && access) headers["authorization"] = `Bearer ${access}`;
+    return doFetch(`${base}${path}`, { method, headers, body: payload, cache: "no-store" } as RequestInit);
+  }
+
+  /** Swaps the refresh token for new tokens. Concurrent callers share one request, because refresh tokens are single use. */
+  function refresh(): Promise<boolean> {
+    refreshing ??= (async () => {
+      const current = opts.tokens?.get();
+      if (!current) return false;
+      try {
+        const res = await send("POST", "/auth/refresh", { refreshToken: current.refreshToken }, false);
+        if (!res.ok) {
+          opts.tokens?.set(null);
+          opts.onSignedOut?.();
+          return false;
+        }
+        opts.tokens?.set((await res.json()) as T.Tokens);
+        return true;
+      } catch {
+        return false; // network trouble: keep the session and let the caller retry later
+      }
+    })().finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  async function request<R>(method: string, path: string, body?: unknown, auth = true): Promise<R> {
+    let res = await send(method, path, body, auth);
+    if (res.status === 401 && auth && opts.tokens?.get() && (await refresh())) {
+      res = await send(method, path, body, auth);
+    }
+    if (res.status === 204) return undefined as R;
+    const text = await res.text();
+    const data = text ? safeJson(text) : undefined;
+    if (!res.ok) {
+      const d = (data ?? {}) as { message?: string | string[]; errors?: { field?: string; message: string }[] };
+      const message = Array.isArray(d.message) ? d.message.join(", ") : (d.message ?? `Request failed (${res.status})`);
+      throw new ApiError(res.status, message, d.errors ?? [], data);
+    }
+    return data as R;
+  }
+
+  const get = <R>(path: string, q?: Query, auth = false) => request<R>("GET", path + toQueryString(q), undefined, auth);
+  const getAuth = <R>(path: string, q?: Query) => get<R>(path, q, true);
+  const post = <R>(path: string, body?: unknown, auth = true) => request<R>("POST", path, body ?? {}, auth);
+  const patch = <R>(path: string, body: unknown) => request<R>("PATCH", path, body);
+  const put = <R>(path: string, body?: unknown) => request<R>("PUT", path, body);
+  const del = <R>(path: string) => request<R>("DELETE", path);
+
+  return {
+    /** Whether a session is stored (it may still turn out to have expired). */
+    hasSession: () => !!opts.tokens?.get(),
+
+    auth: {
+      requestCode: (phone: string) => post<{ sent: boolean; expiresInSeconds: number }>("/auth/otp/request", { phone }, false),
+      async verifyCode(phone: string, code: string) {
+        const r = await post<T.SignedIn>("/auth/otp/verify", { phone, code }, false);
+        opts.tokens?.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, expiresIn: r.expiresIn });
+        return r;
+      },
+      async logout() {
+        const t = opts.tokens?.get();
+        opts.tokens?.set(null);
+        if (t) await post<void>("/auth/logout", { refreshToken: t.refreshToken }, false).catch(() => undefined);
+      },
+      me: () => getAuth<T.Me>("/me"),
+      updateMe: (data: { name?: string; email?: string }) => patch<T.Me>("/me", data),
+    },
+
+    catalog: {
+      brands: () => get<T.Brand[]>("/brands"),
+      categories: () => get<T.Category[]>("/categories"),
+      products: (q?: T.ProductQuery) => get<T.Page<T.ProductSummary>>("/products", q as Query),
+      product: (slug: string) => get<T.ProductDetail>(`/products/${encodeURIComponent(slug)}`),
+      seller: (slug: string) => get<T.SellerProfile>(`/sellers/${encodeURIComponent(slug)}`),
+    },
+
+    search: {
+      find: (q?: T.ProductQuery) => get<T.SearchResult>("/search", q as Query),
+      suggest: (q: string) =>
+        get<{ engine: string; items: { slug: string; title: string; brand: string; image: string | null }[] }>("/search/suggest", { q }),
+    },
+
+    cart: {
+      get: () => getAuth<T.Cart>("/cart"),
+      add: (offerId: string, quantity = 1) => post<T.Cart>("/cart/items", { offerId, quantity }),
+      setQuantity: (offerId: string, quantity: number) => patch<T.Cart>(`/cart/items/${encodeURIComponent(offerId)}`, { quantity }),
+      remove: (offerId: string) => del<T.Cart>(`/cart/items/${encodeURIComponent(offerId)}`),
+      clear: () => del<void>("/cart"),
+      merge: (items: { offerId: string; quantity: number }[]) =>
+        post<{ cart: T.Cart; skipped: string[]; adjusted: string[] }>("/cart/merge", { items }),
+      /** Prices a guest's browser-held cart. Works without signing in. */
+      preview: (items: { offerId: string; quantity: number }[]) =>
+        post<T.Cart & { skipped: string[] }>("/cart/preview", { items }, false),
+    },
+
+    wishlist: {
+      list: () => getAuth<{ items: T.WishlistCard[] }>("/wishlist"),
+      add: (slug: string) => put<unknown>(`/wishlist/${encodeURIComponent(slug)}`),
+      remove: (slug: string) => del<void>(`/wishlist/${encodeURIComponent(slug)}`),
+      merge: (slugs: string[]) => post<unknown>("/wishlist/merge", { slugs }),
+    },
+
+    addresses: {
+      list: () => getAuth<{ items: T.Address[] }>("/addresses"),
+      create: (a: T.NewAddress) => post<T.Address>("/addresses", a),
+      remove: (id: string) => del<void>(`/addresses/${encodeURIComponent(id)}`),
+    },
+
+    orders: {
+      checkout: (addressId: string, paymentMethod: T.PaymentMethod) => post<T.Order>("/orders", { addressId, paymentMethod }),
+      list: (page = 1, limit = 10) => getAuth<T.Page<T.OrderSummary>>("/orders", { page, limit }),
+      get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
+      cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
+    },
+
+    seller: {
+      apply: (a: T.SellerApplication) => post<T.SellerAccount>("/seller/apply", a),
+      me: () => getAuth<T.SellerAccount>("/seller/me"),
+      catalog: (q: string) => getAuth<{ items: T.CatalogVariant[] }>("/seller/catalog", { q }),
+      offers: (q?: { status?: T.OfferStatus; q?: string; page?: number; limit?: number }) =>
+        getAuth<T.Page<T.SellerOffer>>("/seller/offers", q as Query),
+      createOffer: (o: { sku: string; priceFils: number; wasPriceFils?: number | null; stock: number; express?: boolean }) =>
+        post<T.SellerOffer>("/seller/offers", o),
+      updateOffer: (id: string, p: T.OfferPatch) => patch<T.SellerOffer>(`/seller/offers/${encodeURIComponent(id)}`, p),
+      bulkUpload: (csv: string) => post<T.BulkResult>("/seller/offers/bulk", { csv }),
+      requestBrand: (brandSlug: string, evidenceUrl?: string) =>
+        post<{ id: string; brand: { slug: string; name: string }; status: "PENDING" }>("/seller/brand-requests", { brandSlug, evidenceUrl }),
+    },
+
+    uploads: {
+      image(file: Blob, filename = "image") {
+        const form = new FormData();
+        form.append("file", file, filename);
+        return request<T.UploadedImage>("POST", "/uploads/images", form);
+      },
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text.slice(0, 200) };
+  }
+}

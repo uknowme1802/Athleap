@@ -1,35 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  bestOffer,
-  brands,
-  categories,
-  genders,
-  getBrand,
-  getCategory,
-  products,
-  sellers,
-  type Product,
-} from "@/lib/data";
+import type { Brand, Category, SearchResult } from "@looma/api-client";
+import { APPAREL_SIZES, GENDERS, SHOE_SIZES, SORTS } from "@/lib/constants";
 import ProductCard from "./ProductCard";
-
-const shoeSizes = ["28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"];
-const apparelSizes = ["XS", "S", "M", "L", "XL", "XXL", "4-5Y", "6-7Y", "8-9Y", "10-11Y", "12-13Y"];
-
-const sorts = [
-  { id: "relevance", name: "Recommended" },
-  { id: "popular", name: "Most popular" },
-  { id: "new", name: "New arrivals" },
-  { id: "price-asc", name: "Price: low to high" },
-  { id: "price-desc", name: "Price: high to low" },
-  { id: "rating", name: "Top rated" },
-];
 
 const list = (v: string | null) => (v ? v.split(",").filter(Boolean) : []);
 
-export default function ShopView() {
+export default function ShopView({
+  result,
+  brands,
+  categories,
+  failed,
+}: {
+  result: SearchResult;
+  brands: Brand[];
+  categories: Category[];
+  failed: boolean;
+}) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -41,7 +31,6 @@ export default function ShopView() {
     category: list(params.get("category")),
     gender: list(params.get("gender")),
     size: list(params.get("size")),
-    seller: list(params.get("seller")),
     min: params.get("min") ?? "",
     max: params.get("max") ?? "",
     sale: params.get("sale") === "1",
@@ -49,68 +38,49 @@ export default function ShopView() {
     sort: params.get("sort") ?? "relevance",
   };
 
+  /** Changing a filter goes back to page 1 and asks the server for fresh results. */
   const update = (key: string, value: string | null) => {
     const next = new URLSearchParams(params.toString());
     if (value === null || value === "") next.delete(key);
     else next.set(key, value);
+    if (key !== "page") next.delete("page");
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
   const toggle = (key: string, value: string) => {
     const cur = list(params.get(key));
-    const nxt = cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value];
-    update(key, nxt.join(","));
+    update(key, (cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value]).join(","));
+  };
+  const goToPage = (n: number) => {
+    const next = new URLSearchParams(params.toString());
+    if (n <= 1) next.delete("page");
+    else next.set("page", String(n));
+    return `${pathname}?${next.toString()}`;
   };
 
-  const results = useMemo(() => {
-    const q = f.q.toLowerCase();
-    const min = Number(f.min) || 0;
-    const max = Number(f.max) || Infinity;
-    let r = products.filter((p: Product) => {
-      const o = bestOffer(p);
-      if (q) {
-        const hay = `${p.name} ${getBrand(p.brandId)?.name} ${getCategory(p.category)?.name} ${p.colorName} ${p.gender}`.toLowerCase();
-        if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
-      }
-      if (f.brand.length && !f.brand.includes(p.brandId)) return false;
-      if (f.category.length && !f.category.includes(p.category)) return false;
-      if (f.gender.length && !f.gender.includes(p.gender)) return false;
-      if (f.seller.length && !p.offers.some((x) => f.seller.includes(x.sellerId))) return false;
-      if (f.size.length && !f.size.some((s) => p.offers.some((x) => (x.stock[s] ?? 0) > 0))) return false;
-      if (o.price < min || o.price > max) return false;
-      if (f.sale && !p.offers.some((x) => x.wasPrice)) return false;
-      if (f.express && !p.offers.some((x) => x.express)) return false;
-      return true;
-    });
-    const price = (p: Product) => bestOffer(p).price;
-    if (f.sort === "price-asc") r = [...r].sort((a, b) => price(a) - price(b));
-    if (f.sort === "price-desc") r = [...r].sort((a, b) => price(b) - price(a));
-    if (f.sort === "rating") r = [...r].sort((a, b) => b.rating - a.rating);
-    if (f.sort === "popular") r = [...r].sort((a, b) => b.reviews - a.reviews);
-    if (f.sort === "new") r = [...r].sort((a, b) => Number(b.isNew) - Number(a.isNew));
-    return r;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
+  const brandName = (slug: string) => brands.find((b) => b.slug === slug)?.name ?? slug;
+  const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug;
 
   const title = (() => {
     if (f.q) return `Results for “${f.q}”`;
     const parts: string[] = [];
-    if (f.gender.length === 1) parts.push(genders.find((g) => g.id === f.gender[0])!.name + "'s");
-    if (f.brand.length === 1) parts.push(getBrand(f.brand[0])!.name);
-    if (f.category.length === 1) parts.push(getCategory(f.category[0])!.name);
+    if (f.gender.length === 1) parts.push((GENDERS.find((g) => g.id === f.gender[0])?.name ?? f.gender[0]) + "'s");
+    if (f.brand.length === 1) parts.push(brandName(f.brand[0]));
+    if (f.category.length === 1) parts.push(categoryName(f.category[0]));
     if (f.sale) parts.push("Sale");
     return parts.length ? parts.join(" ") : "All products";
   })();
 
   const activeCount =
-    f.brand.length + f.category.length + f.gender.length + f.size.length + f.seller.length +
-    (f.min ? 1 : 0) + (f.max ? 1 : 0) + (f.sale ? 1 : 0) + (f.express ? 1 : 0);
+    f.brand.length + f.category.length + f.gender.length + f.size.length + (f.min ? 1 : 0) + (f.max ? 1 : 0) + (f.sale ? 1 : 0) + (f.express ? 1 : 0);
+  const pages = Math.max(1, Math.ceil(result.total / result.limit));
+  const count = (facet: string, key: string) => result.facets[facet]?.[key];
 
   return (
     <div className="container shop">
       <div className="shop-head">
         <div>
           <h1>{title}</h1>
-          <span className="muted">{results.length} items</span>
+          <span className="muted">{result.total} items</span>
         </div>
         <div className="shop-tools">
           <button className="btn btn-ghost show-sm" onClick={() => setOpen(true)}>
@@ -118,8 +88,8 @@ export default function ShopView() {
           </button>
           <label className="sort">
             <span className="hide-sm">Sort by</span>
-            <select value={f.sort} onChange={(e) => update("sort", e.target.value)}>
-              {sorts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <select value={f.sort} onChange={(e) => update("sort", e.target.value === "relevance" ? null : e.target.value)}>
+              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
         </div>
@@ -137,30 +107,30 @@ export default function ShopView() {
             </button>
           )}
           <FilterGroup title="Gender">
-            {genders.map((g) => (
-              <Check key={g.id} label={g.name} checked={f.gender.includes(g.id)} onChange={() => toggle("gender", g.id)} />
+            {GENDERS.map((g) => (
+              <Check key={g.id} label={g.name} count={count("gender", g.id.toUpperCase())} checked={f.gender.includes(g.id)} onChange={() => toggle("gender", g.id)} />
             ))}
           </FilterGroup>
           <FilterGroup title="Category">
             {categories.map((c) => (
-              <Check key={c.id} label={c.name} checked={f.category.includes(c.id)} onChange={() => toggle("category", c.id)} />
+              <Check key={c.slug} label={c.name} count={count("categorySlug", c.slug)} checked={f.category.includes(c.slug)} onChange={() => toggle("category", c.slug)} />
             ))}
           </FilterGroup>
           <FilterGroup title="Brand">
             {brands.map((b) => (
-              <Check key={b.id} label={b.name} checked={f.brand.includes(b.id)} onChange={() => toggle("brand", b.id)} />
+              <Check key={b.slug} label={b.name} count={count("brandSlug", b.slug)} checked={f.brand.includes(b.slug)} onChange={() => toggle("brand", b.slug)} />
             ))}
           </FilterGroup>
           <FilterGroup title="Shoe size (EU)">
             <div className="size-grid">
-              {shoeSizes.map((s) => (
+              {SHOE_SIZES.map((s) => (
                 <button key={s} className={"size-chip" + (f.size.includes(s) ? " on" : "")} onClick={() => toggle("size", s)}>{s}</button>
               ))}
             </div>
           </FilterGroup>
           <FilterGroup title="Clothing size">
             <div className="size-grid">
-              {apparelSizes.map((s) => (
+              {APPAREL_SIZES.map((s) => (
                 <button key={s} className={"size-chip" + (f.size.includes(s) ? " on" : "")} onClick={() => toggle("size", s)}>{s}</button>
               ))}
             </div>
@@ -176,20 +146,27 @@ export default function ShopView() {
             <Check label="On sale" checked={f.sale} onChange={() => update("sale", f.sale ? null : "1")} />
             <Check label="Express delivery" checked={f.express} onChange={() => update("express", f.express ? null : "1")} />
           </FilterGroup>
-          <FilterGroup title="Seller">
-            {sellers.map((s) => (
-              <Check key={s.id} label={s.firstParty ? "Sold by Looma" : s.name} checked={f.seller.includes(s.id)} onChange={() => toggle("seller", s.id)} />
-            ))}
-          </FilterGroup>
         </aside>
 
-        <section className="grid">
-          {results.map((p) => <ProductCard key={p.id} p={p} />)}
-          {results.length === 0 && (
-            <div className="empty">
-              <h3>No products match these filters</h3>
-              <p className="muted">Try removing a filter or searching for something else.</p>
-            </div>
+        <section>
+          {failed && (
+            <div className="error">We could not load products just now. Please refresh in a moment.</div>
+          )}
+          <div className="grid">
+            {result.items.map((p) => <ProductCard key={p.slug} p={p} />)}
+            {result.items.length === 0 && !failed && (
+              <div className="empty">
+                <h3>No products match these filters</h3>
+                <p className="muted">Try removing a filter or searching for something else.</p>
+              </div>
+            )}
+          </div>
+          {pages > 1 && (
+            <nav className="row-between" style={{ marginTop: 24 }} aria-label="Pages">
+              {result.page > 1 ? <Link className="btn btn-ghost" href={goToPage(result.page - 1)}>← Previous</Link> : <span />}
+              <span className="muted">Page {result.page} of {pages}</span>
+              {result.page < pages ? <Link className="btn btn-ghost" href={goToPage(result.page + 1)}>Next →</Link> : <span />}
+            </nav>
           )}
         </section>
       </div>
@@ -206,11 +183,11 @@ function FilterGroup({ title, children }: { title: string; children: React.React
   );
 }
 
-function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
+function Check({ label, count, checked, onChange }: { label: string; count?: number; checked: boolean; onChange: () => void }) {
   return (
     <label className="check">
       <input type="checkbox" checked={checked} onChange={onChange} />
-      <span>{label}</span>
+      <span>{label}{count !== undefined && <span className="muted"> ({count})</span>}</span>
     </label>
   );
 }

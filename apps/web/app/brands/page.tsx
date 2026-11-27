@@ -1,20 +1,24 @@
 import Link from "next/link";
-import { brands, products } from "@/lib/data";
+import { serverApi } from "@/lib/api";
+import { brandColor } from "@/lib/art";
+import { load } from "@/lib/server";
 
 export const metadata = { title: "Brands | Looma" };
+export const dynamic = "force-dynamic";
 
-export default function BrandsPage() {
+export default async function BrandsPage() {
+  const { data: brands, failed } = await load(serverApi.catalog.brands(), []);
   return (
     <div className="container section">
       <h1>Brands</h1>
-      <p className="muted">Placeholder brands for the demo. Real brands appear once authorised sellers list their stock.</p>
+      {failed && <div className="error">We could not load brands just now. Please refresh in a moment.</div>}
       <div className="brand-grid">
         {brands.map((b) => (
-          <Link key={b.id} href={`/shop?brand=${b.id}`} className="brand-card" style={{ borderTopColor: b.color }}>
-            <span className="brand-dot lg" style={{ background: b.color }}>{b.name[0]}</span>
+          <Link key={b.slug} href={`/shop?brand=${b.slug}`} className="brand-card" style={{ borderTopColor: brandColor(b.slug) }}>
+            <span className="brand-dot lg" style={{ background: brandColor(b.slug) }}>{b.name[0]}</span>
             <strong>{b.name}</strong>
-            <span className="muted small">{b.tagline}</span>
-            <span className="small">{products.filter((p) => p.brandId === b.id).length} products →</span>
+            {b.tagline && <span className="muted small">{b.tagline}</span>}
+            <span className="small">{b.productCount} products →</span>
           </Link>
         ))}
       </div>

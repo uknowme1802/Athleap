@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { categories } from "@/lib/data";
+import type { Category } from "@looma/api-client";
 
-export default function Footer() {
+export default function Footer({ categories }: { categories: Category[] }) {
   return (
     <footer className="footer">
       <div className="container footer-grid">
@@ -12,12 +12,12 @@ export default function Footer() {
         <div>
           <h4>Shop</h4>
           {categories.slice(0, 5).map((c) => (
-            <Link key={c.id} href={`/shop?category=${c.id}`}>{c.name}</Link>
+            <Link key={c.slug} href={`/shop?category=${c.slug}`}>{c.name}</Link>
           ))}
         </div>
         <div>
           <h4>Sell</h4>
-          <Link href="/sell">Seller dashboard</Link>
+          <Link href="/sell">Seller centre</Link>
           <Link href="/sell">Become a seller</Link>
           <Link href="/brands">Brands</Link>
         </div>
@@ -29,7 +29,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="container footer-bottom muted">
-        © 2026 Looma (working name). Demo build with placeholder brands, products and images.
+        © 2026 Looma (working name).
       </div>
     </footer>
   );

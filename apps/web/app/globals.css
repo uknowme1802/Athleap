@@ -290,3 +290,19 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
   .pdp-buy { flex-wrap: wrap; }
   .shop-head { flex-direction: column; align-items: flex-start; }
 }
+
+/* account menu */
+.account-menu { position: relative; }
+.account-menu > summary { list-style: none; cursor: pointer; }
+.account-menu > summary::-webkit-details-marker { display: none; }
+.account-pop { position: absolute; right: 0; top: calc(100% + 8px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; min-width: 180px; display: flex; flex-direction: column; gap: 2px; z-index: 30; }
+.account-pop a, .account-pop button { padding: 8px 10px; border-radius: 8px; text-align: left; text-decoration: none; }
+.account-pop a:hover, .account-pop button:hover { background: var(--bg); }
+
+/* sign-in */
+.signin { max-width: 420px; margin: 0 auto; }
+.signin form { display: grid; gap: 12px; }
+.signin label { display: grid; gap: 5px; font-weight: 600; font-size: 0.85rem; }
+.signin input { padding: 11px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); font-weight: 400; }
+.signin input:focus { outline: none; border-color: var(--ink); }
+.code-input { letter-spacing: 0.4em; font-size: 1.4rem; text-align: center; }

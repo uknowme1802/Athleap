@@ -5,7 +5,7 @@
  *   pnpm --filter @looma/api db:seed
  */
 import { Gender, OfferStatus, PrismaClient, SellerStaffRole, SellerStatus, UserRole } from "@prisma/client";
-import { brands, categories, products, sellers } from "../../web/lib/data";
+import { brands, categories, products, sellers } from "./demo-data";
 
 const prisma = new PrismaClient();
 

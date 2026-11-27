@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { categories } from "@/lib/data";
+import type { Category } from "@looma/api-client";
+import { useAuth } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 
 function SearchBox() {
@@ -27,9 +28,11 @@ function SearchBox() {
   );
 }
 
-export default function Header() {
+export default function Header({ categories }: { categories: Category[] }) {
   const { cart, wishlist } = useStore();
-  const count = cart.reduce((s, i) => s + i.qty, 0);
+  const { ready, user, signedIn, signOut } = useAuth();
+  const router = useRouter();
+  const count = cart.itemCount;
   return (
     <header className="header">
       <div className="topbar">
@@ -50,6 +53,33 @@ export default function Header() {
             <span className="hide-sm">Wishlist</span>
             {wishlist.length > 0 && <span className="badge">{wishlist.length}</span>}
           </Link>
+          {ready && !signedIn && (
+            <Link href="/signin" className="icon-link">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+              <span className="hide-sm">Sign in</span>
+            </Link>
+          )}
+          {signedIn && (
+            <details className="account-menu">
+              <summary className="icon-link">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+                <span className="hide-sm">{user?.name?.split(" ")[0] ?? "Account"}</span>
+              </summary>
+              <div className="account-pop">
+                <Link href="/orders">My orders</Link>
+                <Link href="/sell">Seller centre</Link>
+                <button
+                  className="link-btn"
+                  onClick={async () => {
+                    await signOut();
+                    router.push("/");
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
+            </details>
+          )}
           <Link href="/cart" className="icon-link">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.9a2 2 0 002-1.5L21 8H6.2" /><circle cx="10" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /></svg>
             <span className="hide-sm">Cart</span>
@@ -64,7 +94,7 @@ export default function Header() {
           <Link href="/shop?gender=kids">Kids</Link>
           <span className="sep" />
           {categories.map((c) => (
-            <Link key={c.id} href={`/shop?category=${c.id}`}>{c.name}</Link>
+            <Link key={c.slug} href={`/shop?category=${c.slug}`}>{c.name}</Link>
           ))}
           <span className="sep" />
           <Link href="/brands">Brands</Link>

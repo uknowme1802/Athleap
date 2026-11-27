@@ -1,7 +1,14 @@
 import Link from "next/link";
-import { brands, categories, products } from "@/lib/data";
+import { serverApi } from "@/lib/api";
+import { brandColor } from "@/lib/art";
+import { CATEGORY_BLURB } from "@/lib/constants";
+import { load } from "@/lib/server";
 import ProductCard from "@/components/ProductCard";
 import ProductArt from "@/components/ProductArt";
+import { artFor } from "@/lib/art";
+import type { ProductSummary } from "@looma/api-client";
+
+export const dynamic = "force-dynamic";
 
 const catColors: Record<string, [string, string]> = {
   shoes: ["#111111", "#ffffff"],
@@ -13,10 +20,18 @@ const catColors: Record<string, [string, string]> = {
   tracksuits: ["#2b2926", "#cdbf9f"],
 };
 
-export default function Home() {
-  const trending = products.filter((p) => p.bestseller).slice(0, 10);
-  const newIn = products.filter((p) => p.isNew).slice(0, 10);
-  const deals = products.filter((p) => p.offers[0].wasPrice).slice(0, 10);
+const NONE = { total: 0, page: 1, limit: 10, items: [] as ProductSummary[] };
+
+export default async function Home() {
+  const [categories, brands, newIn, deals, express] = await Promise.all([
+    load(serverApi.catalog.categories(), []),
+    load(serverApi.catalog.brands(), []),
+    load(serverApi.catalog.products({ sort: "newest", limit: 10 }), NONE),
+    load(serverApi.catalog.products({ sale: true, sort: "price_asc", limit: 10 }), NONE),
+    load(serverApi.catalog.products({ express: true, limit: 10 }), NONE),
+  ]);
+  const failed = categories.failed && brands.failed && newIn.failed;
+
   return (
     <>
       <section className="hero">
@@ -36,6 +51,12 @@ export default function Home() {
         </div>
       </section>
 
+      {failed && (
+        <section className="container section">
+          <div className="error">We could not load the shop just now. Please refresh in a moment.</div>
+        </section>
+      )}
+
       <section className="container section">
         <div className="gender-tiles">
           {[
@@ -51,35 +72,39 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="container section">
-        <div className="section-head"><h2>Shop by category</h2></div>
-        <div className="cat-grid">
-          {categories.map((c) => (
-            <Link key={c.id} href={`/shop?category=${c.id}`} className="cat-tile">
-              <ProductArt category={c.id} colors={catColors[c.id]} />
-              <strong>{c.name}</strong>
-              <span className="muted">{c.blurb}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {categories.data.length > 0 && (
+        <section className="container section">
+          <div className="section-head"><h2>Shop by category</h2></div>
+          <div className="cat-grid">
+            {categories.data.map((c) => (
+              <Link key={c.slug} href={`/shop?category=${c.slug}`} className="cat-tile">
+                <ProductArt category={artFor(c.slug)} colors={catColors[c.slug] ?? ["#4a453c", "#efe8d8"]} />
+                <strong>{c.name}</strong>
+                <span className="muted">{CATEGORY_BLURB[c.slug] ?? `${c.productCount} products`}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="container section">
-        <div className="section-head"><h2>Top brands</h2><Link href="/brands">All brands →</Link></div>
-        <div className="brand-row">
-          {brands.map((b) => (
-            <Link key={b.id} href={`/shop?brand=${b.id}`} className="brand-chip" style={{ borderColor: b.color }}>
-              <span className="brand-dot" style={{ background: b.color }}>{b.name[0]}</span>
-              <span>
-                <strong>{b.name}</strong>
-                <small className="muted">{b.tagline}</small>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {brands.data.length > 0 && (
+        <section className="container section">
+          <div className="section-head"><h2>Top brands</h2><Link href="/brands">All brands →</Link></div>
+          <div className="brand-row">
+            {brands.data.map((b) => (
+              <Link key={b.slug} href={`/shop?brand=${b.slug}`} className="brand-chip" style={{ borderColor: brandColor(b.slug) }}>
+                <span className="brand-dot" style={{ background: brandColor(b.slug) }}>{b.name[0]}</span>
+                <span>
+                  <strong>{b.name}</strong>
+                  {b.tagline && <small className="muted">{b.tagline}</small>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <Rail title="Trending now" href="/shop?sort=popular" items={trending} />
+      <Rail title="New in" href="/shop?sort=new" items={newIn.data.items} />
 
       <section className="container section">
         <div className="promo">
@@ -87,22 +112,23 @@ export default function Home() {
             <h3>Got stock? Sell on Looma.</h3>
             <p>List your branded footwear and apparel, reach shoppers across all seven emirates, and get paid weekly.</p>
           </div>
-          <Link href="/sell" className="btn btn-light">Open seller dashboard</Link>
+          <Link href="/sell" className="btn btn-light">Open seller centre</Link>
         </div>
       </section>
 
-      <Rail title="Deals" href="/shop?sale=1" items={deals} />
-      <Rail title="New in" href="/shop?sort=new" items={newIn} />
+      <Rail title="Deals" href="/shop?sale=1" items={deals.data.items} />
+      <Rail title="Express delivery" href="/shop?express=1" items={express.data.items} />
     </>
   );
 }
 
-function Rail({ title, href, items }: { title: string; href: string; items: typeof products }) {
+function Rail({ title, href, items }: { title: string; href: string; items: ProductSummary[] }) {
+  if (items.length === 0) return null;
   return (
     <section className="container section">
       <div className="section-head"><h2>{title}</h2><Link href={href}>View all →</Link></div>
       <div className="rail">
-        {items.map((p) => <ProductCard key={p.id} p={p} />)}
+        {items.map((p) => <ProductCard key={p.slug} p={p} />)}
       </div>
     </section>
   );

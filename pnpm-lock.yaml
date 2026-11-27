@@ -99,6 +99,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@looma/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@looma/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -127,6 +130,21 @@ importers:
       typescript:
         specifier: 5.9.2
         version: 5.9.2
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.3)(jiti@2.7.0)(tsx@4.20.5)
+
+  packages/api-client:
+    devDependencies:
+      '@looma/config':
+        specifier: workspace:*
+        version: link:../config
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/node@22.15.3)(jiti@2.7.0)(tsx@4.20.5)
 
   packages/config: {}
 

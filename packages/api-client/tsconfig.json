@@ -1,0 +1,5 @@
+{
+  "extends": "@looma/config/tsconfig.base.json",
+  "compilerOptions": { "module": "CommonJS", "lib": ["ES2022", "DOM"], "rootDir": ".", "noEmit": true, "types": ["vitest/globals"] },
+  "include": ["src", "test", "vitest.config.ts"]
+}
