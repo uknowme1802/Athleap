@@ -2,7 +2,9 @@
   "name": "looma",
   "private": true,
   "packageManager": "pnpm@10.18.3",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -14,5 +16,10 @@
   "devDependencies": {
     "turbo": "2.5.8",
     "typescript": "5.9.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "sharp": "0.35.5"
+    }
   }
 }

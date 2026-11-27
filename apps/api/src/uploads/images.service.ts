@@ -28,7 +28,7 @@ export class ImagesService {
    * original is never stored, so metadata (such as GPS position) and any hidden payload are dropped.
    */
   async store(file: Buffer): Promise<StoredImage> {
-    let meta: sharp.Metadata;
+    let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
     try {
       meta = await sharp(file, { limitInputPixels: 50_000_000 }).metadata();
     } catch {
