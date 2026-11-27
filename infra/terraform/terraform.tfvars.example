@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and fill in.
+github_repo = "your-github-user/looma"
+
+# Once the website has an address:
+# web_origins = ["https://staging.example.com"]
+# After the API has a domain and an ACM certificate:
+# certificate_arn = "arn:aws:acm:me-central-1:123456789012:certificate/..."
+# public_api_url  = "https://api-staging.example.com"

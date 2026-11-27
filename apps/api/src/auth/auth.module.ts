@@ -4,7 +4,7 @@ import { CONFIG, loadConfig } from "../config";
 import { AuthController, MeController } from "./auth.controller";
 import { AuthGuard, RolesGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
-import { ConsoleSmsSender, SmsSender } from "./sms.sender";
+import { SmsSender, smsSenderFor } from "./sms.sender";
 
 const config = loadConfig();
 
@@ -16,7 +16,7 @@ const config = loadConfig();
     AuthGuard,
     RolesGuard,
     { provide: CONFIG, useValue: config },
-    { provide: SmsSender, useClass: ConsoleSmsSender },
+    { provide: SmsSender, useFactory: () => smsSenderFor() },
   ],
   // Other modules (cart, orders, seller centre) import AuthModule to use the guards.
   exports: [AuthGuard, RolesGuard, JwtModule],
