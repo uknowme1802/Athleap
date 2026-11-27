@@ -33,6 +33,14 @@ describe.skipIf(!process.env.DATABASE_URL)("catalog API", () => {
     expect(res.total).toBeGreaterThan(20);
   });
 
+  it("looks up products by exact slug, in any order", async () => {
+    const all = (await request(http).get("/products?limit=5").expect(200)).body.items as { slug: string }[];
+    const slugs = all.slice(0, 3).map((p) => p.slug);
+    const res = (await request(http).get(`/products?slug=${slugs.join(",")}&limit=60`).expect(200)).body;
+    expect(res.items.map((p: { slug: string }) => p.slug).sort()).toEqual([...slugs].sort());
+    expect((await request(http).get("/products?slug=no-such-product").expect(200)).body.items).toEqual([]);
+  });
+
   it("filters by category, gender, brand and size", async () => {
     const res = (await request(http).get("/products?category=shoes&gender=men&brand=velox&limit=60").expect(200)).body;
     expect(res.items.length).toBeGreaterThan(0);

@@ -157,6 +157,36 @@ describe.skipIf(!process.env.DATABASE_URL)("cart", () => {
     expect(res.body.lines).toEqual([]);
   });
 
+  describe("guest preview", () => {
+    it("prices a browser-held cart without signing in or storing anything", async () => {
+      const [a, b] = offers;
+      const res = await request(http)
+        .post("/cart/preview")
+        .send({ items: [{ offerId: a.id, quantity: 2 }, { offerId: b.id, quantity: 1 }, { offerId: "gone", quantity: 1 }] })
+        .expect(200);
+      expect(res.body.skipped).toEqual(["gone"]);
+      expect(res.body.lines.map((l: { offerId: string }) => l.offerId)).toEqual([a.id, b.id]);
+      expect(res.body).toMatchObject({ itemCount: 3, hasIssues: false });
+      expect(res.body.subtotalFils).toBe(res.body.lines.reduce((n: number, l: { lineTotalFils: number }) => n + l.lineTotalFils, 0));
+      expect(res.body.lines[0].product).toMatchObject({ slug: expect.any(String), title: expect.any(String), size: expect.any(String) });
+    });
+
+    it("flags lines that cannot be bought and validates the payload", async () => {
+      const o = offers[2];
+      await db.offer.update({ where: { id: o.id }, data: { status: "PAUSED" } });
+      try {
+        const res = await request(http).post("/cart/preview").send({ items: [{ offerId: o.id, quantity: 1 }] }).expect(200);
+        expect(res.body.lines[0]).toMatchObject({ issue: "UNAVAILABLE", available: 0 });
+        expect(res.body).toMatchObject({ hasIssues: true, subtotalFils: 0 });
+      } finally {
+        await db.offer.update({ where: { id: o.id }, data: { status: "ACTIVE" } });
+      }
+      await request(http).post("/cart/preview").send({}).expect(400);
+      await request(http).post("/cart/preview").send({ items: [{ offerId: "x", quantity: 99 }] }).expect(400);
+      expect((await request(http).post("/cart/preview").send({ items: [] }).expect(200)).body.lines).toEqual([]);
+    });
+  });
+
   describe("guest merge", () => {
     it("merges, takes the larger quantity, skips bad offers, and is idempotent", async () => {
       const [a, b] = offers;

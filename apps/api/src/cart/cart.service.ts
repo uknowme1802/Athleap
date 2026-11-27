@@ -45,7 +45,25 @@ export class CartService {
       where: { userId },
       include: { items: { orderBy: { id: "asc" }, include: { offer: { select: offerSelect } } } },
     });
-    const lines = (cart?.items ?? []).map((i) => {
+    return this.view((cart?.items ?? []).map((i) => ({ offer: i.offer, quantity: i.quantity })));
+  }
+
+  /**
+   * Prices a cart held in the visitor's browser, so guests see live prices and stock before they
+   * sign in. Unknown offers are left out and reported. Nothing is stored.
+   */
+  async preview(items: { offerId: string; quantity: number }[]) {
+    const wanted = new Map<string, number>();
+    for (const g of items) wanted.set(g.offerId, Math.max(wanted.get(g.offerId) ?? 0, g.quantity));
+    const rows = await this.db.offer.findMany({ where: { id: { in: [...wanted.keys()] } }, select: offerSelect });
+    const byId = new Map(rows.map((o) => [o.id, o]));
+    const skipped = [...wanted.keys()].filter((id) => !byId.has(id));
+    const lines = [...wanted].flatMap(([id, quantity]) => (byId.has(id) ? [{ offer: byId.get(id)!, quantity }] : []));
+    return { ...this.view(lines), skipped };
+  }
+
+  private view(items: { offer: OfferRow; quantity: number }[]) {
+    const lines = items.map((i) => {
       const o = i.offer;
       const available = isPurchasable(o) ? availableQty(o) : 0;
       let issue: LineIssue | null = null;

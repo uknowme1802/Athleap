@@ -44,3 +44,15 @@ export class CartController {
     return this.cart.merge(user.id, parseOrThrow(mergeBody, body).items);
   }
 }
+
+/** Open to everyone: prices a guest's browser-held cart without storing anything. */
+@Controller("cart")
+export class CartPreviewController {
+  constructor(private readonly cart: CartService) {}
+
+  @Post("preview")
+  @HttpCode(200)
+  preview(@Body() body: unknown) {
+    return this.cart.preview(parseOrThrow(mergeBody, body).items);
+  }
+}

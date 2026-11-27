@@ -77,6 +77,7 @@ export class CatalogService {
     if (q.gender) where.gender = { in: q.gender.map((g) => g.toUpperCase() as Gender) };
     if (q.category) where.category = { slug: { in: q.category } };
     if (q.brand) where.brand = { slug: { in: q.brand } };
+    if (q.slug) where.slug = { in: q.slug };
 
     const rows = await this.db.product.findMany({
       where,

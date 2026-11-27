@@ -32,7 +32,7 @@ export interface ProductDoc {
 
 export const INDEX_SETTINGS = {
   searchableAttributes: ["title", "brandName", "categoryName", "colour", "description"],
-  filterableAttributes: ["gender", "brandSlug", "categorySlug", "sellerSlugs", "sizes", "priceFils", "onSale", "express"],
+  filterableAttributes: ["slug", "gender", "brandSlug", "categorySlug", "sellerSlugs", "sizes", "priceFils", "onSale", "express"],
   sortableAttributes: ["priceFils", "createdAtTs"],
   // Brand and product names are often short; allow one typo from 4 letters, two from 8.
   typoTolerance: { minWordSizeForTypos: { oneTypo: 4, twoTypos: 8 } },

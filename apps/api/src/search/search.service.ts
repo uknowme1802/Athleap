@@ -25,6 +25,7 @@ export function buildFilter(q: SearchQuery): string[] {
   if (q.category?.length) f.push(inList("categorySlug", q.category));
   if (q.brand?.length) f.push(inList("brandSlug", q.brand));
   if (q.seller?.length) f.push(inList("sellerSlugs", q.seller));
+  if (q.slug?.length) f.push(inList("slug", q.slug));
   if (q.size?.length) f.push(inList("sizes", q.size));
   if (q.minPrice !== undefined) f.push(`priceFils >= ${Math.round(q.minPrice * 100)}`);
   if (q.maxPrice !== undefined) f.push(`priceFils <= ${Math.round(q.maxPrice * 100)}`);

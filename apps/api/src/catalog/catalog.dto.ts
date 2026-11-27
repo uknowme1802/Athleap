@@ -14,6 +14,7 @@ export const listProductsQuery = z.object({
   category: list,
   brand: list,
   seller: list,
+  slug: list, // exact product slugs, e.g. to show a saved wishlist
   size: list,
   minPrice: z.coerce.number().nonnegative().optional(), // AED
   maxPrice: z.coerce.number().nonnegative().optional(), // AED
