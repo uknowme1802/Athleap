@@ -12,6 +12,7 @@ import { randomInt } from "node:crypto";
 import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, orderTotals, returnDeadline } from "@looma/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
+import { NotificationsService } from "../notifications/notifications.service";
 import { RESERVATION_MINUTES } from "./orders.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -102,6 +103,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly db: PrismaService,
     private readonly search: SearchIndexer,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
@@ -370,8 +372,16 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       await tx.stockReservation.update({ where: { id: r.id }, data: { status: "CONSUMED" } });
     }
     await tx.orderStatusHistory.create({ data: { orderId, status: "PLACED", note } });
-    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true } });
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { userId: true, number: true, totalFils: true, paymentMethod: true, subOrders: { select: { sellerId: true, subtotalFils: true, items: { select: { quantity: true } } } } },
+    });
     await tx.cartItem.deleteMany({ where: { cart: { userId: order.userId } } });
+    await this.notifications.toUser(tx, order.userId, { name: "ORDER_PLACED", orderNumber: order.number, totalFils: order.totalFils, cod: order.paymentMethod === "CASH_ON_DELIVERY" }, `placed:${orderId}`);
+    for (const s of order.subOrders) {
+      const itemCount = s.items.reduce((n, i) => n + i.quantity, 0);
+      await this.notifications.toSeller(tx, s.sellerId, { name: "SELLER_NEW_ORDER", orderNumber: order.number, itemCount, subtotalFils: s.subtotalFils }, `new-order:${orderId}`);
+    }
     return true;
   }
 
@@ -427,6 +437,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     }
     await tx.subOrder.updateMany({ where: { orderId }, data: { status: "CANCELLED" } });
     await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED", note: "Cancelled by customer" } });
+    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, number: true } });
+    await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: false, reason: null }, `cancelled:${orderId}`);
     return true;
   }
 }

@@ -20,8 +20,13 @@ export const updateMeBody = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
     email: z.string().trim().toLowerCase().email().max(200).optional(),
+    /** Which channels order updates arrive on. WhatsApp is sent only after the customer switches it on. */
+    notifications: z
+      .object({ sms: z.boolean().optional(), email: z.boolean().optional(), whatsapp: z.boolean().optional() })
+      .refine((n) => n.sms !== undefined || n.email !== undefined || n.whatsapp !== undefined, "Nothing to update")
+      .optional(),
   })
-  .refine((b) => b.name !== undefined || b.email !== undefined, "Nothing to update");
+  .refine((b) => b.name !== undefined || b.email !== undefined || b.notifications !== undefined, "Nothing to update");
 export const setPasswordBody = z.object({
   password: z.string().min(10, "Use at least 10 characters").max(200),
 });

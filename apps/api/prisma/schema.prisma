@@ -126,6 +126,10 @@ model User {
   name            String?
   role            UserRole  @default(CUSTOMER)
   phoneVerifiedAt DateTime?
+  /// Which channels order updates are sent on. Text messages are on by default; WhatsApp needs the customer's opt-in.
+  notifySms       Boolean   @default(true)
+  notifyEmail     Boolean   @default(true)
+  notifyWhatsapp  Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -135,6 +139,7 @@ model User {
   wishlist      WishlistItem[]
   orders        Order[]
   reviews       Review[]
+  notifications Notification[]
   auditLogs     AuditLog[]
   returns       Return[]
   refreshTokens RefreshToken[]
@@ -616,6 +621,47 @@ model TaxInvoice {
 model InvoiceCounter {
   key  String @id
   last Int    @default(0)
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+  WHATSAPP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+/// A message waiting to go out, or already sent. Rows are written in the same transaction as the event
+/// they announce (an order shipped, a refund recorded), so a message is never lost or sent for something
+/// that rolled back. A background sender delivers them with retries. This table is also the message log.
+model Notification {
+  id            String              @id @default(cuid())
+  userId        String
+  channel       NotificationChannel
+  /// Phone number or email address, copied at the time so the log stays true if the user changes it.
+  toAddress     String
+  template      String
+  subject       String? // email only
+  body          String
+  orderNumber   String?
+  status        NotificationStatus  @default(QUEUED)
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime            @default(now())
+  lastError     String?
+  /// Stops the same event reaching the same person on the same channel twice.
+  dedupeKey     String              @unique
+  createdAt     DateTime            @default(now())
+  sentAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+  @@index([orderNumber])
 }
 
 /// A seller's statement: delivered sales, minus commission, minus refunds for returned items,

@@ -7,7 +7,10 @@ import { SmsSender } from "../src/auth/sms.sender";
 
 export class CapturingSms extends SmsSender {
   sent: { phone: string; message: string }[] = [];
+  /** Set to make every send fail, to test retries. */
+  failWith: string | null = null;
   async send(phone: string, message: string) {
+    if (this.failWith) throw new Error(this.failWith);
     this.sent.push({ phone, message });
   }
   lastCode(phone: string): string {

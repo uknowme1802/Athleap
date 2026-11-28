@@ -67,6 +67,7 @@ export default function Header({ categories }: { categories: Category[] }) {
               </summary>
               <div className="account-pop">
                 <Link href="/orders">My orders</Link>
+                <Link href="/account">Account settings</Link>
                 <Link href="/sell">Seller centre</Link>
                 {user?.role === "ADMIN" && <Link href="/admin">Admin panel</Link>}
                 <button

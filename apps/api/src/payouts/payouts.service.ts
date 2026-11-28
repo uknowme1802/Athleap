@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { PayoutStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { csvRow } from "../sellers/csv";
 
@@ -189,7 +190,10 @@ async function lines(db: Db, payoutId: string) {
 
 @Injectable()
 export class PayoutsService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   // ───────────────────────────── seller side ─────────────────────────────
 
@@ -336,12 +340,19 @@ export class PayoutsService {
 
   /** APPROVED → PAID, once the bank transfer has been made. */
   async markPaid(adminId: string, id: string, input: { reference?: string }) {
-    const p = await this.db.payout.findUnique({ where: { id }, select: { status: true } });
+    const p = await this.db.payout.findUnique({ where: { id }, select: { status: true, sellerId: true, netFils: true } });
     if (!p) throw new NotFoundException("Payout not found");
     if (p.status !== "APPROVED") throw new ConflictException(p.status === "PAID" ? "This payout is already paid" : "Approve the payout first");
-    await this.transition(adminId, id, "APPROVED", "PAID", { paidAt: new Date(), reference: input.reference ?? null }, "payout.paid", {
-      reference: input.reference ?? null,
-    });
+    await this.transition(
+      adminId,
+      id,
+      "APPROVED",
+      "PAID",
+      { paidAt: new Date(), reference: input.reference ?? null },
+      "payout.paid",
+      { reference: input.reference ?? null },
+      (tx) => this.notifications.toSeller(tx, p.sellerId, { name: "PAYOUT_PAID", amountFils: p.netFils, reference: input.reference ?? null }, `payout-paid:${id}`),
+    );
     return this.get(id);
   }
 
@@ -395,6 +406,8 @@ export class PayoutsService {
     data: Prisma.PayoutUpdateManyMutationInput,
     action: string,
     extra: Record<string, unknown> = {},
+    /** Runs in the same transaction, for example to queue a message. */
+    inTx?: (tx: Db) => Promise<void>,
   ) {
     await this.db.$transaction(async (tx) => {
       const res = await tx.payout.updateMany({ where: { id, status: from }, data: { ...data, status: to } });
@@ -409,6 +422,7 @@ export class PayoutsService {
           after: { status: to, ...extra } as Prisma.InputJsonValue,
         },
       });
+      if (inTx) await inTx(tx);
     });
   }
 }

@@ -33,6 +33,8 @@ const schema = z.object({
   PLATFORM_TRN: isProd
     ? z.string().regex(/^\d{15}$/, "PLATFORM_TRN must be 15 digits").optional()
     : z.string().regex(/^\d{15}$/, "PLATFORM_TRN must be 15 digits").default("100000000000003"),
+  // Where the website lives, for links in messages.
+  PUBLIC_WEB_URL: z.string().url().default("http://localhost:3000"),
   PUBLIC_API_URL: z.string().url().default("http://localhost:4000"),
 });
 

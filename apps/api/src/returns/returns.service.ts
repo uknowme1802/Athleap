@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Prisma, ReturnStatus } from "@prisma/client";
 import { canStillReturn, returnDeadline } from "@looma/shared";
 import { InvoicesService } from "../invoices/invoices.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 
@@ -74,6 +75,7 @@ export class ReturnsService {
     private readonly db: PrismaService,
     private readonly search: SearchIndexer,
     private readonly invoices: InvoicesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ───────────────────────────────── customers ─────────────────────────────────
@@ -122,7 +124,7 @@ export class ReturnsService {
           );
         }
       }
-      return tx.return.create({
+      const made = await tx.return.create({
         data: {
           subOrderId: parcel.id,
           userId,
@@ -132,6 +134,8 @@ export class ReturnsService {
         },
         include: returnInclude,
       });
+      await this.notifications.toUser(tx, userId, { name: "RETURN_REQUESTED", orderNumber: order.number }, `return-requested:${made.id}`);
+      return made;
     });
     return customerView(created);
   }
@@ -189,7 +193,16 @@ export class ReturnsService {
 
   async decide(adminId: string, id: string, input: { decision: "APPROVE" | "REJECT"; note?: string }) {
     const to: ReturnStatus = input.decision === "APPROVE" ? "APPROVED" : "REJECTED";
-    await this.move(adminId, id, ["REQUESTED"], to, { decisionNote: input.note || null }, "return.decided");
+    await this.move(adminId, id, ["REQUESTED"], to, { decisionNote: input.note || null }, "return.decided", (tx, ret) =>
+      this.notifications.toUser(
+        tx,
+        ret.userId,
+        input.decision === "APPROVE"
+          ? { name: "RETURN_APPROVED", orderNumber: ret.subOrder.order.number, note: input.note || null }
+          : { name: "RETURN_REJECTED", orderNumber: ret.subOrder.order.number, note: input.note || null },
+        `return-decided:${id}`,
+      ),
+    );
     return this.get(id);
   }
 
@@ -289,6 +302,12 @@ export class ReturnsService {
       await tx.payment.update({ where: { id: payment.id }, data: { status: total >= payment.amountFils ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
       // A refund of goods is recorded for VAT purposes with a credit note against the original invoice.
       await this.invoices.issueCreditNote(tx, refund.id);
+      await this.notifications.toUser(
+        tx,
+        ret.userId,
+        { name: "RETURN_REFUNDED", orderNumber: ret.subOrder.order.number, amountFils: amount, cod: orderRow.paymentMethod === "CASH_ON_DELIVERY" },
+        `return-refunded:${refund.id}`,
+      );
 
       // Parcels whose items have all been returned are marked returned; if that is every parcel, so is the order.
       // Accepted quantities are stored when the items are checked, so this return counts too.
@@ -324,6 +343,8 @@ export class ReturnsService {
     to: ReturnStatus,
     data: Prisma.ReturnUpdateManyMutationInput,
     action: string,
+    /** Runs in the same transaction, for example to queue a message. */
+    inTx?: (tx: Tx, ret: ReturnRow) => Promise<void>,
   ) {
     const current = await this.find(id);
     if (!from.includes(current.status)) {
@@ -333,6 +354,7 @@ export class ReturnsService {
       const res = await tx.return.updateMany({ where: { id, status: current.status }, data: { status: to, ...data } });
       if (res.count === 0) throw new ConflictException("Someone else just updated this return. Please reload.");
       await this.audit(tx, adminId, action, id, { status: current.status }, { status: to, note: data.decisionNote ?? null });
+      if (inTx) await inTx(tx, current);
     });
   }
 

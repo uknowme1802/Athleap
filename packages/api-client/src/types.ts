@@ -28,6 +28,8 @@ export interface Me {
   name: string | null;
   role: "CUSTOMER" | "SELLER_STAFF" | "ADMIN";
   hasPassword: boolean;
+  /** Which channels order updates arrive on. */
+  notifications: NotificationPrefs;
   sellers: { id: string; slug: string; businessName: string; status: SellerStatus; role: string }[];
 }
 
@@ -500,4 +502,37 @@ export interface TaxInvoiceDetail extends TaxInvoice {
   customerName: string;
   customerAddress: string;
   lines: { description: string; quantity: number; netFils: number; vatFils: number; grossFils: number }[];
+}
+
+// ───────────────────────────── messages ─────────────────────────────
+
+export interface NotificationPrefs {
+  sms: boolean;
+  email: boolean;
+  /** WhatsApp is sent only after the customer switches it on. */
+  whatsapp: boolean;
+}
+
+export type NotificationChannel = "SMS" | "EMAIL" | "WHATSAPP";
+export type NotificationStatus = "QUEUED" | "SENT" | "FAILED";
+
+/** A message the platform has sent or is about to send. */
+export interface PlatformMessage {
+  id: string;
+  channel: NotificationChannel;
+  /** Phone number or email address. */
+  to: string;
+  template: string;
+  subject: string | null;
+  body: string;
+  orderNumber: string | null;
+  status: NotificationStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface AdminMessages extends Page<PlatformMessage> {
+  counts: Partial<Record<NotificationStatus, number>>;
 }

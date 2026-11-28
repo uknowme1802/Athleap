@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import { OrderStatus, Prisma, SubOrderStatus } from "@prisma/client";
 import { z } from "zod";
 import { InvoicesService } from "../invoices/invoices.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { orderInclude, view } from "./orders.service";
 
@@ -55,6 +56,7 @@ export class AdminOrdersService {
   constructor(
     private readonly db: PrismaService,
     private readonly invoices: InvoicesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async stats() {
@@ -165,6 +167,17 @@ export class AdminOrdersService {
       if (moved.count === 0) throw new ConflictException("Someone else just updated this parcel. Please reload.");
       // The tax invoice is issued when the goods leave, in the same step so it cannot be missed.
       if (input.status === "SHIPPED") await this.invoices.issueForParcel(tx, parcel.id);
+      if (input.status === "SHIPPED") {
+        await this.notifications.toUser(
+          tx,
+          order.userId,
+          { name: "ORDER_SHIPPED", orderNumber: order.number, seller: parcel.seller.businessName, carrier: input.carrier ?? null, trackingNumber: input.trackingNumber || null },
+          `shipped:${parcel.id}`,
+        );
+      }
+      if (input.status === "DELIVERED") {
+        await this.notifications.toUser(tx, order.userId, { name: "ORDER_DELIVERED", orderNumber: order.number, seller: parcel.seller.businessName }, `delivered:${parcel.id}`);
+      }
 
       const all = await tx.subOrder.findMany({ where: { orderId: order.id }, select: { status: true } });
       const next = orderStatusFromParcels(all.map((s) => s.status));
@@ -220,6 +233,7 @@ export class AdminOrdersService {
       await tx.orderStatusHistory.create({
         data: { orderId: order.id, status: "CANCELLED", note: reason ? `Cancelled by Athleap: ${reason}` : "Cancelled by Athleap" },
       });
+      await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: true, reason: reason ?? null }, `cancelled:${order.id}`);
       await tx.auditLog.create({
         data: {
           actorId: adminId,

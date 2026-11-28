@@ -154,13 +154,18 @@ export class AuthService {
       name: u.name,
       role: u.role,
       hasPassword: !!u.passwordHash,
+      notifications: { sms: u.notifySms, email: u.notifyEmail, whatsapp: u.notifyWhatsapp },
       sellers: u.sellerStaff.map((s) => ({ ...s.seller, role: s.role })),
     };
   }
 
-  async updateMe(userId: string, data: { name?: string; email?: string }) {
+  async updateMe(userId: string, data: { name?: string; email?: string; notifications?: { sms?: boolean; email?: boolean; whatsapp?: boolean } }) {
+    const { notifications: n, ...profile } = data;
     try {
-      await this.db.user.update({ where: { id: userId }, data });
+      await this.db.user.update({
+        where: { id: userId },
+        data: { ...profile, notifySms: n?.sms, notifyEmail: n?.email, notifyWhatsapp: n?.whatsapp },
+      });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
         throw new ConflictException("That email is already in use");

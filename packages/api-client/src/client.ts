@@ -147,7 +147,7 @@ export function createApiClient(opts: ClientOptions) {
         if (t) await post<void>("/auth/logout", { refreshToken: t.refreshToken }, false).catch(() => undefined);
       },
       me: () => getAuth<T.Me>("/me"),
-      updateMe: (data: { name?: string; email?: string }) => patch<T.Me>("/me", data),
+      updateMe: (data: { name?: string; email?: string; notifications?: Partial<T.NotificationPrefs> }) => patch<T.Me>("/me", data),
     },
 
     catalog: {
@@ -258,6 +258,11 @@ export function createApiClient(opts: ClientOptions) {
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/receive`, inspection),
       refundReturn: (id: string, refund?: { amountFils?: number; note?: string }) =>
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/refund`, refund ?? {}),
+      messages: (q?: { channel?: T.NotificationChannel; status?: T.NotificationStatus; q?: string; page?: number; limit?: number }) =>
+        getAuth<T.AdminMessages>("/admin/notifications", q as Query),
+      /** Sends whatever is waiting now. */
+      sendMessagesNow: () => post<{ sent: number; failed: number; retrying: number }>("/admin/notifications/dispatch"),
+      retryMessage: (id: string) => post<{ id: string; status: "QUEUED" }>(`/admin/notifications/${encodeURIComponent(id)}/retry`),
       invoices: (q?: { q?: string; kind?: T.InvoiceKind; page?: number; limit?: number }) => getAuth<T.Page<T.TaxInvoice>>("/admin/invoices", q as Query),
       payouts: (q?: { status?: T.PayoutStatus; sellerId?: string; page?: number; limit?: number }) =>
         getAuth<T.AdminPayouts>("/admin/payouts", q as Query),
