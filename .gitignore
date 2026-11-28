@@ -11,3 +11,7 @@ next-env.d.ts
 
 # local image uploads (development)
 .uploads/
+
+# local dev server output
+dev.log
+web.log
