@@ -306,3 +306,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .signin input { padding: 11px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); font-weight: 400; }
 .signin input:focus { outline: none; border-color: var(--ink); }
 .code-input { letter-spacing: 0.4em; font-size: 1.4rem; text-align: center; }
+
+/* Admin panel: section links look like the seller centre tabs */
+a.tab { display: inline-block; }
+a.stat { color: inherit; transition: transform 0.15s; }
+a.stat:hover { transform: translateY(-2px); }

@@ -295,3 +295,83 @@ export interface UploadedImage {
   url: string;
   sizes: { width: number; height: number; url: string }[];
 }
+
+// ───────────── admin ─────────────
+
+export type OrderStatus =
+  | "PENDING_PAYMENT"
+  | "PLACED"
+  | "CONFIRMED"
+  | "PARTIALLY_SHIPPED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "REFUNDED";
+export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
+
+export interface AdminStats {
+  pending: { sellers: number; listings: number; brandRequests: number };
+  orders: Partial<Record<OrderStatus, number>>;
+  ordersToday: number;
+  salesFils: number;
+  salesOrders: number;
+}
+
+export interface AdminSeller {
+  id: string;
+  slug: string;
+  businessName: string;
+  tradeLicenceNo: string | null;
+  vatNumber: string | null;
+  status: SellerStatus;
+  commissionBps: number;
+  offerCount: number;
+  createdAt: string;
+}
+
+export interface AdminOffer {
+  id: string;
+  status: OfferStatus;
+  priceFils: number;
+  wasPriceFils: number | null;
+  stock: number;
+  express: boolean;
+  sku: string;
+  size: string;
+  colour: string;
+  product: { slug: string; title: string };
+  brand: { slug: string; name: string };
+  seller: { slug: string; businessName: string; status: SellerStatus };
+  createdAt: string;
+}
+
+export interface AdminBrandRequest {
+  id: string;
+  brand: { slug: string; name: string };
+  seller: { id: string; slug: string; businessName: string };
+  evidenceUrl: string | null;
+  approvedAt: string | null;
+}
+
+export interface AdminOrderSummary {
+  number: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  totalFils: number;
+  createdAt: string;
+  customer: { name: string; phone: string; emirate: string };
+  sellers: string[];
+  parcels: ParcelStatus[];
+}
+
+export interface AdminOrder extends Omit<Order, "parcels"> {
+  customer: { name: string | null; phone: string; email: string | null };
+  payments: { method: PaymentMethod; status: string; amountFils: number }[];
+  parcels: (Order["parcels"][number] & { id: string })[];
+}
+
+export interface ParcelUpdate {
+  status: "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED";
+  carrier?: string;
+  trackingNumber?: string;
+}

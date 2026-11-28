@@ -24,7 +24,7 @@ export interface CheckoutIssue {
   available: number;
 }
 
-const orderInclude = {
+export const orderInclude = {
   address: true,
   history: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   reservations: { where: { status: "ACTIVE" }, select: { expiresAt: true }, take: 1 },
@@ -36,9 +36,9 @@ const orderInclude = {
     },
   },
 } satisfies Prisma.OrderInclude;
-type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
-function view(o: OrderRow) {
+export function view(o: OrderRow) {
   return {
     number: o.number,
     status: o.status,

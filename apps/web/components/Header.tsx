@@ -68,6 +68,7 @@ export default function Header({ categories }: { categories: Category[] }) {
               <div className="account-pop">
                 <Link href="/orders">My orders</Link>
                 <Link href="/sell">Seller centre</Link>
+                {user?.role === "ADMIN" && <Link href="/admin">Admin panel</Link>}
                 <button
                   className="link-btn"
                   onClick={async () => {

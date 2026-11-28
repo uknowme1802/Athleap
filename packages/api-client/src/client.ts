@@ -188,6 +188,30 @@ export function createApiClient(opts: ClientOptions) {
         post<{ id: string; brand: { slug: string; name: string }; status: "PENDING" }>("/seller/brand-requests", { brandSlug, evidenceUrl }),
     },
 
+    /** For Looma staff (users with the ADMIN role). */
+    admin: {
+      stats: () => getAuth<T.AdminStats>("/admin/stats"),
+      sellers: (q?: { status?: T.SellerStatus; page?: number; limit?: number }) => getAuth<T.Page<T.AdminSeller>>("/admin/sellers", q as Query),
+      setSellerStatus: (id: string, status: "APPROVED" | "REJECTED" | "SUSPENDED", commissionBps?: number) =>
+        post<{ id: string; slug: string; status: T.SellerStatus; commissionBps: number }>(`/admin/sellers/${encodeURIComponent(id)}/status`, {
+          status,
+          commissionBps,
+        }),
+      offers: (q?: { status?: T.OfferStatus; page?: number; limit?: number }) => getAuth<T.Page<T.AdminOffer>>("/admin/offers", q as Query),
+      reviewOffer: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
+        post<{ id: string; status: T.OfferStatus }>(`/admin/offers/${encodeURIComponent(id)}/review`, { decision, note }),
+      brandRequests: (q?: { pending?: boolean; page?: number; limit?: number }) =>
+        getAuth<T.Page<T.AdminBrandRequest>>("/admin/brand-requests", { ...q, pending: q?.pending === false ? "false" : "true" }),
+      reviewBrandRequest: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
+        post<{ id: string; status: string }>(`/admin/brand-requests/${encodeURIComponent(id)}/review`, { decision, note }),
+      orders: (q?: { status?: T.OrderStatus; q?: string; page?: number; limit?: number }) =>
+        getAuth<T.Page<T.AdminOrderSummary>>("/admin/orders", q as Query),
+      order: (number: string) => getAuth<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}`),
+      updateParcel: (number: string, parcelId: string, update: T.ParcelUpdate) =>
+        post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/parcels/${encodeURIComponent(parcelId)}/status`, update),
+      cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
+    },
+
     uploads: {
       image(file: Blob, filename = "image") {
         const form = new FormData();
