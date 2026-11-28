@@ -7,7 +7,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: "Looma | Branded sportswear and sneakers in the UAE",
+  title: "Athleap | Branded sportswear and sneakers in the UAE",
   description: "Shop branded shoes, jackets and clothing from trusted sellers across the UAE.",
 };
 

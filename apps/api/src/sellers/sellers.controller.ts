@@ -85,14 +85,14 @@ export class SellersController {
     return this.sellers.updateOffer(user.id, id, parseOrThrow(updateOfferBody, body));
   }
 
-  /** Ask to sell a brand. Looma checks the evidence before the seller can list it. */
+  /** Ask to sell a brand. Athleap checks the evidence before the seller can list it. */
   @Post("brand-requests")
   requestBrand(@CurrentUser() user: AuthUser, @Body() body: unknown) {
     return this.sellers.requestBrandAuthorisation(user.id, parseOrThrow(brandAuthBody, body));
   }
 }
 
-/** What Looma staff use to approve sellers and listings. */
+/** What Athleap staff use to approve sellers and listings. */
 @Controller("admin")
 @UseGuards(AuthGuard, RolesGuard)
 @Roles("ADMIN")

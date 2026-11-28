@@ -6,7 +6,7 @@ export default function Footer({ categories }: { categories: Category[] }) {
     <footer className="footer">
       <div className="container footer-grid">
         <div>
-          <div className="logo logo-footer"><span className="logo-mark">L</span>looma</div>
+          <div className="logo logo-footer"><span className="logo-mark">A</span>athleap</div>
           <p className="muted">Branded sportswear, sneakers and streetwear from trusted sellers across the UAE.</p>
         </div>
         <div>
@@ -29,7 +29,7 @@ export default function Footer({ categories }: { categories: Category[] }) {
         </div>
       </div>
       <div className="container footer-bottom muted">
-        © 2026 Looma (working name).
+        © 2026 Athleap.
       </div>
     </footer>
   );

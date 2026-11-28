@@ -91,7 +91,7 @@ function OrderView({ number }: { number: string }) {
           <div key={p.seller.slug}>
             <hr />
             <div className="row-between small">
-              <strong>Sold by {p.seller.isLooma ? "Looma" : p.seller.name}</strong>
+              <strong>Sold by {p.seller.isLooma ? "Athleap" : p.seller.name}</strong>
               <span className="tag">{p.status.charAt(0) + p.status.slice(1).toLowerCase()}</span>
             </div>
             {p.trackingNumber && <div className="muted small">{p.carrier} tracking {p.trackingNumber}</div>}

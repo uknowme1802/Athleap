@@ -1,8 +1,8 @@
-# Looma API image. Build from the repository root:
-#   docker build -f apps/api/Dockerfile -t looma-api .
+# Athleap API image. Build from the repository root:
+#   docker build -f apps/api/Dockerfile -t athleap-api .
 #
 # Run migrations with the same image, as a one-off task:
-#   docker run --rm -e DATABASE_URL=... looma-api node_modules/.bin/prisma migrate deploy
+#   docker run --rm -e DATABASE_URL=... athleap-api node_modules/.bin/prisma migrate deploy
 
 # ---- build: install, compile, then keep only what production needs ----
 FROM node:22-bookworm-slim AS build

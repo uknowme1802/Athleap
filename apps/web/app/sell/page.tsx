@@ -47,7 +47,7 @@ function SellerCentre() {
         <span className="eyebrow">Seller Centre</span>
         <h1>{seller.businessName}</h1>
         <div className="notice">
-          Thanks for applying. The Looma team is reviewing your trade licence and bank details. You will be able to list products as soon as you are approved.
+          Thanks for applying. The Athleap team is reviewing your trade licence and bank details. You will be able to list products as soon as you are approved.
         </div>
       </div>
     );
@@ -57,7 +57,7 @@ function SellerCentre() {
       <div className="container section narrow">
         <span className="eyebrow">Seller Centre</span>
         <h1>{seller.businessName}</h1>
-        <div className="error">Your seller account is {seller.status.toLowerCase()}. Please contact Looma support.</div>
+        <div className="error">Your seller account is {seller.status.toLowerCase()}. Please contact Athleap support.</div>
       </div>
     );
   }
@@ -98,15 +98,15 @@ function Apply({ onDone }: { onDone: () => void }) {
   return (
     <div className="container section narrow">
       <span className="eyebrow">Seller Centre</span>
-      <h1>Sell on Looma</h1>
-      <p className="muted">Apply with your business details. Looma reviews every seller before they can list.</p>
+      <h1>Sell on Athleap</h1>
+      <p className="muted">Apply with your business details. Athleap reviews every seller before they can list.</p>
       <div className="panel">
         <h3>Seller requirements</h3>
         <ul className="ticks">
           <li>Valid UAE trade licence and VAT registration (TRN)</li>
           <li>Proof that branded stock is genuine: brand authorisation or supplier invoices</li>
           <li>Only footwear, clothing and jackets</li>
-          <li>Ship within 24 hours, or use Looma fulfilment</li>
+          <li>Ship within 24 hours, or use Athleap fulfilment</li>
         </ul>
       </div>
       <form className="panel form-grid" onSubmit={submit}>
@@ -134,7 +134,7 @@ function Dashboard({ seller, reload }: { seller: SellerAccount; reload: () => vo
   return (
     <div className="container section">
       <span className="eyebrow">Seller Centre</span>
-      <h1>{seller.isLooma ? "Looma (your own stock)" : seller.businessName}</h1>
+      <h1>{seller.isLooma ? "Athleap (your own stock)" : seller.businessName}</h1>
       <div className="tabs">
         {(
           [
@@ -166,7 +166,7 @@ function Overview({ seller, reload }: { seller: SellerAccount; reload: () => voi
     e.preventDefault();
     try {
       await api().seller.requestBrand(brand.trim().toLowerCase(), evidence.trim() || undefined);
-      setMsg({ text: "Request sent. Looma will check your proof before you can list this brand.", ok: true });
+      setMsg({ text: "Request sent. Athleap will check your proof before you can list this brand.", ok: true });
       setBrand("");
       setEvidence("");
       reload();
@@ -362,7 +362,7 @@ function AddListing({ onAdded }: { onAdded: () => void }) {
     <>
       <form className="panel" onSubmit={find}>
         <h3>1. Find the product</h3>
-        <p className="muted small">Looma keeps one master record per product. Search by SKU, barcode, product name or brand, then add your price and stock.</p>
+        <p className="muted small">Athleap keeps one master record per product. Search by SKU, barcode, product name or brand, then add your price and stock.</p>
         <div className="row-between">
           <input value={q} onChange={(e) => setQ(e.target.value)} minLength={2} required placeholder="e.g. Velox Aero Run, or a SKU" style={{ flex: 1, padding: 11, borderRadius: 10, border: "1.5px solid var(--line)" }} />
           <button className="btn btn-ghost">Search</button>
@@ -393,7 +393,7 @@ function AddListing({ onAdded }: { onAdded: () => void }) {
           <label>Original price (AED, if on sale)<input name="was" type="number" min={1} step="0.01" /></label>
           <label>Units in stock<input name="stock" type="number" min={0} step={1} required /></label>
           <label className="check"><input name="express" type="checkbox" /> <span>I can deliver next day (express)</span></label>
-          <p className="muted small span2">New listings are checked by the Looma team for authenticity before they go live.</p>
+          <p className="muted small span2">New listings are checked by the Athleap team for authenticity before they go live.</p>
           <div className="row-between span2">
             <button type="button" className="link-btn" onClick={() => setPicked(null)}>← Choose a different item</button>
             <button className="btn btn-primary" disabled={busy}>Submit for review</button>

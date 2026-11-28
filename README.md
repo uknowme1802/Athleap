@@ -1,7 +1,7 @@
-# Looma (working name): branded apparel marketplace
+# Athleap: branded sportswear marketplace
 
-Multi-seller marketplace for branded footwear, jackets and clothing in the UAE.
-Looma sells its own stock ("Sold by Looma") alongside approved third-party sellers.
+Multi-seller marketplace for branded footwear, jackets and clothing.
+Athleap sells its own stock ("Sold by Athleap") alongside approved third-party sellers.
 See `../Looma marketplace end-to-end development and deployment plan.md`.
 
 ## Layout (monorepo, pnpm + Turborepo)

@@ -20,7 +20,7 @@ export const isBuyable = (o: OfferLike): boolean =>
 
 /**
  * The offer that wins the main "Add to cart" button: the lowest price among buyable offers.
- * Ties go to express delivery, then Looma-owned stock, then the higher-rated seller, then id
+ * Ties go to express delivery, then Athleap-owned stock, then the higher-rated seller, then id
  * (so the result is always deterministic).
  */
 export function pickBuyBox<T extends OfferLike>(offers: readonly T[]): T | null {

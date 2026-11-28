@@ -49,7 +49,7 @@ export class AuthService {
     await this.db.otpCode.create({
       data: { phone, codeHash: this.hashCode(phone, code), expiresAt: new Date(Date.now() + this.cfg.OTP_TTL_SECONDS * 1000) },
     });
-    await this.sms.send(phone, `Your Looma code is ${code}. It expires in ${Math.round(this.cfg.OTP_TTL_SECONDS / 60)} minutes. Never share it.`);
+    await this.sms.send(phone, `Your Athleap code is ${code}. It expires in ${Math.round(this.cfg.OTP_TTL_SECONDS / 60)} minutes. Never share it.`);
     // Same response whether or not the phone already has an account.
     return { sent: true, expiresInSeconds: this.cfg.OTP_TTL_SECONDS };
   }

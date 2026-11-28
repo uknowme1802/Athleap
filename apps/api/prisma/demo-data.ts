@@ -86,7 +86,7 @@ export const brands: Brand[] = [
 ];
 
 export const sellers: Seller[] = [
-  { id: "looma", name: "Looma", location: "Dubai", rating: 4.8, ratingCount: 12840, joined: "2026", firstParty: true },
+  { id: "athleap", name: "Athleap", location: "Dubai", rating: 4.8, ratingCount: 12840, joined: "2026", firstParty: true },
   { id: "marina-sports", name: "Marina Sports Hub", location: "Dubai Marina", rating: 4.6, ratingCount: 3120, joined: "2026" },
   { id: "deira-kicks", name: "Deira Kicks", location: "Deira, Dubai", rating: 4.4, ratingCount: 1985, joined: "2026" },
   { id: "alquoz-outfitters", name: "Al Quoz Outfitters", location: "Al Quoz, Dubai", rating: 4.7, ratingCount: 864, joined: "2026" },
@@ -204,7 +204,7 @@ function generate(): Product[] {
         const sizes = sizesFor(cat.id, gender);
         const base = roundPrice(m.price[0] + r() * (m.price[1] - m.price[0]));
 
-        // Offers: Looma first-party sometimes, plus 1-2 marketplace sellers.
+        // Offers: Athleap first-party sometimes, plus 1-2 marketplace sellers.
         const sellerPool = sellers.filter((s) => !s.firstParty);
         const offers: Offer[] = [];
         const addOffer = (sellerId: string, factor: number) => {
@@ -220,7 +220,7 @@ function generate(): Product[] {
             express: r() > 0.35,
           });
         };
-        if (r() > 0.4) addOffer("looma", 1);
+        if (r() > 0.4) addOffer("athleap", 1);
         const extra = 1 + Math.floor(r() * 2);
         const picked = new Set<string>();
         while (picked.size < extra) picked.add(sellerPool[Math.floor(r() * sellerPool.length)].id);

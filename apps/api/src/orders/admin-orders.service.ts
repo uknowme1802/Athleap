@@ -48,7 +48,7 @@ export function orderStatusFromParcels(parcels: SubOrderStatus[]): OrderStatus {
   return "PLACED";
 }
 
-/** What Looma staff use to follow orders through packing, shipping and delivery, and to see how the marketplace is doing. */
+/** What Athleap staff use to follow orders through packing, shipping and delivery, and to see how the marketplace is doing. */
 @Injectable()
 export class AdminOrdersService {
   constructor(private readonly db: PrismaService) {}
@@ -122,7 +122,7 @@ export class AdminOrdersService {
     return this.detail(await this.find(number));
   }
 
-  /** Moves one parcel to its next step. Seller dashboards will do this themselves later; until then Looma staff do. */
+  /** Moves one parcel to its next step. Seller dashboards will do this themselves later; until then Athleap staff do. */
   async setParcelStatus(
     adminId: string,
     number: string,
@@ -210,7 +210,7 @@ export class AdminOrdersService {
       await tx.subOrder.updateMany({ where: { orderId: order.id }, data: { status: "CANCELLED" } });
       await tx.payment.updateMany({ where: { orderId: order.id, status: "PENDING" }, data: { status: "FAILED" } });
       await tx.orderStatusHistory.create({
-        data: { orderId: order.id, status: "CANCELLED", note: reason ? `Cancelled by Looma: ${reason}` : "Cancelled by Looma" },
+        data: { orderId: order.id, status: "CANCELLED", note: reason ? `Cancelled by Athleap: ${reason}` : "Cancelled by Athleap" },
       });
       await tx.auditLog.create({
         data: {

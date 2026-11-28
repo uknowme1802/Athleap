@@ -101,8 +101,8 @@ describe.skipIf(!process.env.DATABASE_URL)("catalog API", () => {
   });
 
   it("returns a seller profile", async () => {
-    const s = (await request(http).get("/sellers/looma").expect(200)).body;
-    expect(s).toMatchObject({ slug: "looma", isLooma: true });
+    const s = (await request(http).get("/sellers/athleap").expect(200)).body;
+    expect(s).toMatchObject({ slug: "athleap", isLooma: true });
     expect(s.productCount).toBeGreaterThan(0);
   });
 });

@@ -11,9 +11,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   try {
     const p = await serverApi.catalog.product(slug);
-    return { title: `${p.title} | Looma`, description: p.description ?? undefined };
+    return { title: `${p.title} | Athleap`, description: p.description ?? undefined };
   } catch {
-    return { title: "Product | Looma" };
+    return { title: "Product | Athleap" };
   }
 }
 

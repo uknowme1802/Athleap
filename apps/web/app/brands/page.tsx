@@ -3,7 +3,7 @@ import { serverApi } from "@/lib/api";
 import { brandColor } from "@/lib/art";
 import { load } from "@/lib/server";
 
-export const metadata = { title: "Brands | Looma" };
+export const metadata = { title: "Brands | Athleap" };
 export const dynamic = "force-dynamic";
 
 export default async function BrandsPage() {

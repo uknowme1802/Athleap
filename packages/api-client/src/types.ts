@@ -1,4 +1,4 @@
-// Shapes of what the Looma API sends and accepts. Prices are integer fils (100 fils = AED 1).
+// Shapes of what the Athleap API sends and accepts. Prices are integer fils (100 fils = AED 1).
 
 export type Gender = "MEN" | "WOMEN" | "KIDS" | "UNISEX";
 export type PaymentMethod = "CARD" | "APPLE_PAY" | "GOOGLE_PAY" | "PAY_LATER" | "CASH_ON_DELIVERY";

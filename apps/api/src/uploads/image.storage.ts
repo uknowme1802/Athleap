@@ -7,7 +7,7 @@ import { AppConfig, CONFIG } from "../config";
 /** Where processed images are kept. `put` returns the public URL the browser loads the image from. */
 export abstract class ImageStorage {
   abstract put(key: string, body: Buffer, contentType: string): Promise<string>;
-  /** True for URLs this storage produced, so product pages can only point at Looma's own images. */
+  /** True for URLs this storage produced, so product pages can only point at Athleap's own images. */
   abstract owns(url: string): boolean;
 }
 

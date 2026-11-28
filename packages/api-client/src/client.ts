@@ -7,7 +7,7 @@ export interface TokenStore {
 }
 
 export interface ClientOptions {
-  /** e.g. https://api.looma.ae/v1 */
+  /** e.g. https://api.athleap.com/v1 */
   baseUrl: string;
   tokens?: TokenStore;
   fetch?: typeof fetch;
@@ -188,7 +188,7 @@ export function createApiClient(opts: ClientOptions) {
         post<{ id: string; brand: { slug: string; name: string }; status: "PENDING" }>("/seller/brand-requests", { brandSlug, evidenceUrl }),
     },
 
-    /** For Looma staff (users with the ADMIN role). */
+    /** For Athleap staff (users with the ADMIN role). */
     admin: {
       stats: () => getAuth<T.AdminStats>("/admin/stats"),
       sellers: (q?: { status?: T.SellerStatus; page?: number; limit?: number }) => getAuth<T.Page<T.AdminSeller>>("/admin/sellers", q as Query),

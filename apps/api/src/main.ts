@@ -22,6 +22,6 @@ async function bootstrap() {
 
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port, "0.0.0.0");
-  console.log(`Looma API listening on http://localhost:${port}/v1`);
+  console.log(`Athleap API listening on http://localhost:${port}/v1`);
 }
 bootstrap();

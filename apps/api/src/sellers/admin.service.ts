@@ -36,7 +36,7 @@ const SELLER_TRANSITIONS: Record<SellerStatus, SellerStatus[]> = {
 };
 
 /**
- * What Looma staff need to let sellers sell: approve sellers, approve their listings and brand
+ * What Athleap staff need to let sellers sell: approve sellers, approve their listings and brand
  * claims. The full admin panel is built in phase 3; these are the API calls it will use.
  */
 @Injectable()
@@ -81,7 +81,7 @@ export class AdminService {
   async setSellerStatus(adminId: string, sellerId: string, input: { status: SellerStatus; commissionBps?: number }) {
     const seller = await this.db.seller.findUnique({ where: { id: sellerId } });
     if (!seller) throw new NotFoundException("Seller not found");
-    if (seller.isLooma) throw new ConflictException("Looma's own seller account cannot be changed here");
+    if (seller.isLooma) throw new ConflictException("Athleap's own seller account cannot be changed here");
     if (!SELLER_TRANSITIONS[seller.status].includes(input.status)) {
       throw new ConflictException(`A ${seller.status.toLowerCase()} seller cannot be set to ${input.status.toLowerCase()}`);
     }

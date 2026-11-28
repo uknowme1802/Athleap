@@ -35,7 +35,7 @@ describe("pickBuyBox", () => {
     expect(pickBuyBox([])).toBeNull();
   });
 
-  it("breaks price ties by express, then Looma stock, then rating, then id", () => {
+  it("breaks price ties by express, then Athleap stock, then rating, then id", () => {
     expect(pickBuyBox([offer({ id: "a" }), offer({ id: "b", express: true })])?.id).toBe("b");
     expect(pickBuyBox([offer({ id: "a" }), offer({ id: "b", sellerIsLooma: true })])?.id).toBe("b");
     expect(pickBuyBox([offer({ id: "a", sellerRating: 4.1 }), offer({ id: "b", sellerRating: 4.9 })])?.id).toBe("b");

@@ -186,7 +186,7 @@ export default function ProductView({ product: p, related }: { product: ProductD
             <div className="seller-box">
               <div>
                 <span className="muted small">Sold by</span>{" "}
-                <Link href={`/sellers/${offer.seller.slug}`}><strong>{offer.seller.isLooma ? "Looma" : offer.seller.name}</strong></Link>
+                <Link href={`/sellers/${offer.seller.slug}`}><strong>{offer.seller.isLooma ? "Athleap" : offer.seller.name}</strong></Link>
                 {offer.seller.isLooma && <span className="tag tag-new">Official</span>}
                 {offer.seller.rating != null && <div className="muted small">★ {offer.seller.rating} seller rating</div>}
               </div>
@@ -211,7 +211,7 @@ export default function ProductView({ product: p, related }: { product: ProductD
                     }}
                   />
                   <span className="grow">
-                    <strong>{o.seller.isLooma ? "Looma" : o.seller.name}</strong>
+                    <strong>{o.seller.isLooma ? "Athleap" : o.seller.name}</strong>
                     <span className="muted small">
                       {o.seller.rating != null ? ` ★ ${o.seller.rating} · ` : " "}
                       {o.express ? "Express" : "Standard"}

@@ -38,11 +38,11 @@ export default function Header({ categories }: { categories: Category[] }) {
       <div className="topbar">
         <span>Free delivery across the UAE on orders over AED 150</span>
         <span className="hide-sm">Cash on delivery available · 14-day returns</span>
-        <Link href="/sell">Sell on Looma</Link>
+        <Link href="/sell">Sell on Athleap</Link>
       </div>
       <div className="header-main container">
-        <Link href="/" className="logo" aria-label="Looma home">
-          <span className="logo-mark">L</span>looma
+        <Link href="/" className="logo" aria-label="Athleap home">
+          <span className="logo-mark">A</span>athleap
         </Link>
         <Suspense fallback={<div className="search" />}>
           <SearchBox />

@@ -138,7 +138,7 @@ function Parcel({
   return (
     <div className="panel">
       <div className="row-between wrap">
-        <strong>{p.seller.name}{p.seller.isLooma ? " (Looma)" : ""}</strong>
+        <strong>{p.seller.name}{p.seller.isLooma ? " (Athleap)" : ""}</strong>
         <StatusTag status={p.status} />
       </div>
       <div className="table-wrap" style={{ boxShadow: "none" }}>

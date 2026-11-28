@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const s = await serverApi.catalog.seller(slug).catch(() => null);
-  return { title: s ? `${s.isLooma ? "Looma" : s.name} | Looma` : "Seller | Looma" };
+  return { title: s ? `${s.isLooma ? "Athleap" : s.name} | Athleap` : "Seller | Athleap" };
 }
 
 export default async function SellerPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -26,7 +26,7 @@ export default async function SellerPage({ params }: { params: Promise<{ slug: s
       <div className="seller-hero">
         <span className="brand-dot lg">{seller.name[0]}</span>
         <div>
-          <h1>{seller.isLooma ? "Looma" : seller.name} {seller.isLooma && <span className="tag tag-new">Official store</span>}</h1>
+          <h1>{seller.isLooma ? "Athleap" : seller.name} {seller.isLooma && <span className="tag tag-new">Official store</span>}</h1>
           <p className="muted">
             {seller.rating != null && <>★ {seller.rating} seller rating · </>}
             {seller.productCount} products

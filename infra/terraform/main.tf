@@ -1,4 +1,4 @@
-# Looma staging on AWS (UAE region): network, database, container registry, the API on ECS Fargate
+# Athleap staging on AWS (UAE region): network, database, container registry, the API on ECS Fargate
 # behind a load balancer, image storage on S3 + CloudFront, secrets, and the role GitHub Actions
 # uses to deploy. See infra/README.md for the order of steps.
 #

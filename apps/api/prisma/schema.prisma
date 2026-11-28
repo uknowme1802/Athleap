@@ -1,4 +1,4 @@
-// Looma marketplace data model (see the plan's "Data model" section).
+// Athleap marketplace data model (see the plan's "Data model" section).
 // Money is always stored as integer fils (1 AED = 100 fils).
 
 generator client {
@@ -200,7 +200,7 @@ model Seller {
   bankName       String?
   iban           String?
   commissionBps  Int          @default(1500) // 1500 = 15.00%
-  isLooma        Boolean      @default(false) // Looma's own stock
+  isLooma        Boolean      @default(false) // Athleap's own stock
   status         SellerStatus @default(PENDING)
   rating         Float?
   createdAt      DateTime     @default(now())
@@ -268,7 +268,7 @@ model Category {
   @@index([parentId])
 }
 
-/// Looma-controlled master record. Sellers attach offers to variants, they do not create products freely.
+/// Athleap-controlled master record. Sellers attach offers to variants, they do not create products freely.
 model Product {
   id          String   @id @default(cuid())
   slug        String   @unique

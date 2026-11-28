@@ -50,7 +50,7 @@ export default function CartPage() {
                 <Link href={`/product/${l.product.slug}`} className="card-name">{l.product.title}</Link>
                 <div className="muted small">Size {l.product.size} · {l.product.colour}</div>
                 <div className="muted small">
-                  Sold by {l.seller.isLooma ? "Looma" : l.seller.name} · {l.express ? "Express, get it tomorrow" : "Delivery in 2–4 days"}
+                  Sold by {l.seller.isLooma ? "Athleap" : l.seller.name} · {l.express ? "Express, get it tomorrow" : "Delivery in 2–4 days"}
                 </div>
                 {l.issue === "UNAVAILABLE" && <div className="warn small">No longer available. Remove it to continue.</div>}
                 {l.issue === "LOW_STOCK" && <div className="warn small">Only {l.available} left. Lower the quantity to continue.</div>}

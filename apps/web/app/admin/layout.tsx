@@ -15,7 +15,7 @@ const LINKS = [
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RequireSignIn message="Sign in with a Looma staff number to open the admin panel.">
+    <RequireSignIn message="Sign in with an Athleap staff number to open the admin panel.">
       <AdminOnly>{children}</AdminOnly>
     </RequireSignIn>
   );
@@ -36,7 +36,7 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
   return (
     <div className="container section">
       <span className="eyebrow">Admin</span>
-      <h1 style={{ marginTop: 4 }}>Looma admin panel</h1>
+      <h1 style={{ marginTop: 4 }}>Athleap admin panel</h1>
       <nav className="tabs" aria-label="Admin sections">
         {LINKS.map((l) => {
           const on = l.href === "/admin" ? path === "/admin" : path.startsWith(l.href);

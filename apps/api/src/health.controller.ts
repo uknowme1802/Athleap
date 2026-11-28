@@ -4,6 +4,6 @@ import { Controller, Get } from "@nestjs/common";
 export class HealthController {
   @Get()
   check() {
-    return { status: "ok", service: "looma-api", time: new Date().toISOString() };
+    return { status: "ok", service: "athleap-api", time: new Date().toISOString() };
   }
 }

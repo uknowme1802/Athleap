@@ -41,7 +41,7 @@ async function main() {
   await prisma.user.upsert({
     where: { phone: "+971500000000" },
     update: {},
-    create: { phone: "+971500000000", name: "Looma Admin", role: UserRole.ADMIN, phoneVerifiedAt: new Date() },
+    create: { phone: "+971500000000", name: "Athleap Admin", role: UserRole.ADMIN, phoneVerifiedAt: new Date() },
   });
   const sellerId = new Map<string, string>();
   for (const [i, s] of sellers.entries()) {

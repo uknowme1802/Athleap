@@ -69,7 +69,7 @@ export class SellersService {
 
   // ───────────────────────────── onboarding ─────────────────────────────
 
-  /** A signed-in customer applies to sell. Looma reviews the application before listings can go live. */
+  /** A signed-in customer applies to sell. Athleap reviews the application before listings can go live. */
   async apply(userId: string, input: Applicant) {
     if (await this.db.sellerStaff.findFirst({ where: { userId } })) {
       throw new ConflictException("You already have a seller account or application");
@@ -151,7 +151,7 @@ export class SellersService {
   private async activeSeller(userId: string) {
     const { seller } = await this.staffSeller(userId);
     if (seller.status === "PENDING") throw new ForbiddenException("Your seller application is still being reviewed");
-    if (seller.status !== "APPROVED") throw new ForbiddenException("Your seller account is not active. Please contact Looma.");
+    if (seller.status !== "APPROVED") throw new ForbiddenException("Your seller account is not active. Please contact Athleap.");
     return seller;
   }
 
@@ -286,7 +286,7 @@ export class SellersService {
       if (!ok) {
         throw new ConflictException(
           offer.status === "PENDING_REVIEW"
-            ? "This listing is waiting for Looma to review it"
+            ? "This listing is waiting for Athleap to review it"
             : offer.status === "REJECTED"
               ? "This listing was rejected. Edit it to send it for review again."
               : `A ${offer.status.toLowerCase()} listing cannot be set to ${patch.status.toLowerCase()}`,
@@ -407,7 +407,7 @@ export class SellersService {
 
   /**
    * Creates the seller's offer on a variant, or with `upsert` updates the existing one. New offers
-   * from approved third-party sellers wait for review; Looma's own stock goes live straight away.
+   * from approved third-party sellers wait for review; Athleap's own stock goes live straight away.
    */
   private async writeOffer(
     seller: Seller,

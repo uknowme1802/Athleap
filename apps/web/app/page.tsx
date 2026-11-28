@@ -39,7 +39,7 @@ export default async function Home() {
           <div>
             <span className="eyebrow">Winter drop · 2026</span>
             <h1>Branded kicks and sportswear, delivered tomorrow.</h1>
-            <p>Shop shoes, jackets and clothing from top sportswear brands, sold by Looma and trusted UAE sellers.</p>
+            <p>Shop shoes, jackets and clothing from top sportswear brands, sold by Athleap and trusted UAE sellers.</p>
             <div className="hero-cta">
               <Link href="/shop?category=shoes" className="btn btn-primary">Shop shoes</Link>
               <Link href="/shop?sale=1" className="btn btn-ghost">See the sale</Link>
@@ -109,7 +109,7 @@ export default async function Home() {
       <section className="container section">
         <div className="promo">
           <div>
-            <h3>Got stock? Sell on Looma.</h3>
+            <h3>Got stock? Sell on Athleap.</h3>
             <p>List your branded footwear and apparel, reach shoppers across all seven emirates, and get paid weekly.</p>
           </div>
           <Link href="/sell" className="btn btn-light">Open seller centre</Link>

@@ -41,7 +41,7 @@ export class UploadsController {
 
   /**
    * Upload a picture (multipart field `file`). Returns resized WebP copies; use the URLs in
-   * product or brand updates. Open to Looma staff and approved sellers.
+   * product or brand updates. Open to Athleap staff and approved sellers.
    */
   @Post("images")
   @UseGuards(AuthGuard)
@@ -74,7 +74,7 @@ export class UploadsController {
 const productImagesBody = z.object({ urls: z.array(z.string().url().max(500)).max(10) });
 const brandLogoBody = z.object({ url: z.string().url().max(500).nullable() });
 
-/** Looma staff attach uploaded pictures to the master product and brand records. */
+/** Athleap staff attach uploaded pictures to the master product and brand records. */
 @Controller("admin")
 @UseGuards(AuthGuard, RolesGuard)
 @Roles("ADMIN")
@@ -87,7 +87,7 @@ export class AdminMediaController {
 
   private assertOurs(urls: string[]) {
     const foreign = urls.filter((u) => !this.storage.owns(u));
-    if (foreign.length) throw new BadRequestException("Only pictures uploaded to Looma can be used");
+    if (foreign.length) throw new BadRequestException("Only pictures uploaded to Athleap can be used");
   }
 
   /** Replaces the picture list of a product. The first picture is the main one. */

@@ -17,7 +17,7 @@ export interface MeiliSearchResult<T> {
 }
 
 /**
- * A small Meilisearch HTTP client. Only what Looma needs, no extra dependency.
+ * A small Meilisearch HTTP client. Only what Athleap needs, no extra dependency.
  * `enabled` is false when no server is configured (and always under tests, which inject a fake).
  */
 @Injectable()

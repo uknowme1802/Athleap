@@ -168,7 +168,7 @@ describe.skipIf(!process.env.DATABASE_URL)("image uploads", () => {
   });
 
   describe("attaching to the catalog", () => {
-    it("lets admins set product pictures from Looma uploads only", async () => {
+    it("lets admins set product pictures from Athleap uploads only", async () => {
       const product = await db.product.findFirstOrThrow({ where: { isPublished: true }, orderBy: { slug: "asc" } });
       const up = await upload(admin, await png(900, 900)).expect(201);
       try {

@@ -56,7 +56,7 @@ class FakeMeili extends MeiliClient {
         {
           id: "p1", slug: "air-max", title: "Air Max", gender: "MEN", brandSlug: "nike", brandName: "Nike",
           categorySlug: "shoes", categoryName: "Shoes", images: ["a.webp"], colour: "Black", priceFils: 40000,
-          wasPriceFils: 50000, onSale: true, buyBoxSeller: "looma", sellerSlugs: ["looma"], sellerCount: 1,
+          wasPriceFils: 50000, onSale: true, buyBoxSeller: "athleap", sellerSlugs: ["athleap"], sellerCount: 1,
           express: true, sizes: ["42"], createdAtTs: 1,
         },
       ] as unknown as T[],

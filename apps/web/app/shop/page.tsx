@@ -5,7 +5,7 @@ import { load } from "@/lib/server";
 import { toProductQuery } from "@/lib/shop-query";
 import type { SearchResult } from "@looma/api-client";
 
-export const metadata = { title: "Shop | Looma" };
+export const metadata = { title: "Shop | Athleap" };
 // Results depend on live stock and prices, so this page is built per request.
 export const dynamic = "force-dynamic";
 
