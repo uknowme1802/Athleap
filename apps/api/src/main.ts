@@ -7,6 +7,8 @@ async function bootstrap() {
   const production = process.env.NODE_ENV === "production";
 
   app.setGlobalPrefix("v1");
+  // Everything lives under /v1; send visitors who open the bare address to the health check.
+  app.getHttpAdapter().get("/", (_req: unknown, res: { redirect(url: string): void }) => res.redirect("/v1/health"));
   // Finish in-flight requests and close the database when the container is told to stop.
   app.enableShutdownHooks();
 
