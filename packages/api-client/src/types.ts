@@ -237,6 +237,7 @@ export interface SellerAccount {
   commissionBps: number;
   tradeLicenceNo: string | null;
   vatNumber: string | null;
+  address: string | null;
   bankName: string | null;
   iban: string | null;
   role: string;
@@ -248,6 +249,8 @@ export interface SellerApplication {
   businessName: string;
   tradeLicenceNo: string;
   vatNumber?: string;
+  /** Printed on tax invoices. */
+  address?: string;
   bankName?: string;
   iban?: string;
 }
@@ -466,4 +469,35 @@ export interface MyPayouts extends Page<Payout> {
 /** The admin list, with the amount and count in each status. */
 export interface AdminPayouts extends Page<Payout> {
   totals: Partial<Record<PayoutStatus, { count: number; netFils: number }>>;
+}
+
+// ───────────────────────────── tax invoices ─────────────────────────────
+
+export type InvoiceKind = "INVOICE" | "CREDIT_NOTE";
+
+export interface TaxInvoice {
+  id: string;
+  /** e.g. INV-2026-000042, or CN-2026-000007 for a credit note. */
+  number: string;
+  kind: InvoiceKind;
+  /** GOODS: a seller's items. SERVICES: Athleap's delivery and cash on delivery fees. */
+  scope: "GOODS" | "SERVICES";
+  /** False when the supplier has no TRN: a plain invoice with no VAT. */
+  taxable: boolean;
+  orderNumber: string;
+  supplierName: string;
+  supplierTrn: string | null;
+  /** For a credit note, the invoice it corrects. */
+  parentNumber: string | null;
+  issuedAt: string;
+  netFils: number;
+  vatFils: number;
+  grossFils: number;
+}
+
+export interface TaxInvoiceDetail extends TaxInvoice {
+  supplierAddress: string;
+  customerName: string;
+  customerAddress: string;
+  lines: { description: string; quantity: number; netFils: number; vatFils: number; grossFils: number }[];
 }

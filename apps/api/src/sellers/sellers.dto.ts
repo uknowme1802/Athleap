@@ -18,6 +18,8 @@ export const applyBody = z.object({
     .trim()
     .regex(/^\d{15}$/, "A UAE TRN is 15 digits")
     .optional(),
+  /** Business address, printed on tax invoices. */
+  address: text(5, 200).optional(),
   bankName: text(2, 100).optional(),
   /** UAE IBAN: AE plus 21 digits. Spaces are ignored. */
   iban: z

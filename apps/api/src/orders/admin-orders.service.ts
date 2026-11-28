@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { OrderStatus, Prisma, SubOrderStatus } from "@prisma/client";
 import { z } from "zod";
+import { InvoicesService } from "../invoices/invoices.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { orderInclude, view } from "./orders.service";
 
@@ -51,7 +52,10 @@ export function orderStatusFromParcels(parcels: SubOrderStatus[]): OrderStatus {
 /** What Athleap staff use to follow orders through packing, shipping and delivery, and to see how the marketplace is doing. */
 @Injectable()
 export class AdminOrdersService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly invoices: InvoicesService,
+  ) {}
 
   async stats() {
     const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, byStatus, revenue, today] = await Promise.all([
@@ -159,6 +163,8 @@ export class AdminOrdersService {
         },
       });
       if (moved.count === 0) throw new ConflictException("Someone else just updated this parcel. Please reload.");
+      // The tax invoice is issued when the goods leave, in the same step so it cannot be missed.
+      if (input.status === "SHIPPED") await this.invoices.issueForParcel(tx, parcel.id);
 
       const all = await tx.subOrder.findMany({ where: { orderId: order.id }, select: { status: true } });
       const next = orderStatusFromParcels(all.map((s) => s.status));

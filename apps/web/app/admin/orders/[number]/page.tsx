@@ -53,7 +53,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
         <div>
           <Link href="/admin/orders" className="muted small">← All orders</Link>
           <h2 style={{ margin: "4px 0" }}>Order {order.number} <StatusTag status={order.status} /></h2>
-          <p className="muted small">Placed {dateTime(order.placedAt ?? order.createdAt)}</p>
+          <p className="muted small">Placed {dateTime(order.placedAt ?? order.createdAt)} · <Link href={`/admin/invoices?q=${order.number}`}>Invoices</Link></p>
         </div>
         {canCancel && (
           <div className="row-between" style={{ gap: 8 }}>

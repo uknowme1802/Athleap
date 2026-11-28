@@ -84,6 +84,7 @@ function Apply({ onDone }: { onDone: () => void }) {
         businessName: get("businessName")!,
         tradeLicenceNo: get("tradeLicenceNo")!,
         vatNumber: get("vatNumber"),
+        address: get("address"),
         bankName: get("bankName"),
         iban: get("iban"),
       });
@@ -114,6 +115,7 @@ function Apply({ onDone }: { onDone: () => void }) {
         <label className="span2">Business name<input name="businessName" required minLength={2} />{fe("businessName")}</label>
         <label>Trade licence number<input name="tradeLicenceNo" required />{fe("tradeLicenceNo")}</label>
         <label>VAT number (TRN, 15 digits)<input name="vatNumber" inputMode="numeric" />{fe("vatNumber")}</label>
+        <label className="span2">Business address (printed on invoices)<input name="address" minLength={5} placeholder="Shop 5, Dubai Marina, Dubai" />{fe("address")}</label>
         <label>Bank name<input name="bankName" />{fe("bankName")}</label>
         <label>IBAN<input name="iban" placeholder="AE07 0331 2345 6789 0123 456" />{fe("iban")}</label>
         {error && <div className="error span2">{error}</div>}

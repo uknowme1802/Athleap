@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import InvoicePanel from "@/components/InvoicePanel";
 import ReturnPanel from "@/components/ReturnPanel";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -112,6 +113,7 @@ function OrderView({ number }: { number: string }) {
         <div className="row-between total"><span>Total</span><span>{aed(order.totalFils)}</span></div>
         <div className="muted small">Includes VAT of {aed(order.vatFils)}</div>
       </div>
+      <InvoicePanel order={order} />
       <ReturnPanel order={order} onChanged={() => void api().orders.get(number).then(setOrder).catch(() => undefined)} />
       <div className="row-between wrap" style={{ marginTop: 16 }}>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>

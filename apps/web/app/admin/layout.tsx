@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/admin/returns", label: "Returns" },
   { href: "/admin/sellers", label: "Sellers" },
   { href: "/admin/payouts", label: "Payouts" },
+  { href: "/admin/invoices", label: "Invoices" },
   { href: "/admin/listings", label: "Listings" },
   { href: "/admin/brand-requests", label: "Brand requests" },
 ];

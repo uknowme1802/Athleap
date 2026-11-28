@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { Prisma, ReturnStatus } from "@prisma/client";
 import { canStillReturn, returnDeadline } from "@looma/shared";
+import { InvoicesService } from "../invoices/invoices.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 
@@ -72,6 +73,7 @@ export class ReturnsService {
   constructor(
     private readonly db: PrismaService,
     private readonly search: SearchIndexer,
+    private readonly invoices: InvoicesService,
   ) {}
 
   // ───────────────────────────────── customers ─────────────────────────────────
@@ -274,7 +276,7 @@ export class ReturnsService {
       const total = (prior._sum.amountFils ?? 0) + amount;
       if (total > payment.amountFils) throw new ConflictException("That would refund more than the customer paid");
 
-      await tx.refund.create({
+      const refund = await tx.refund.create({
         data: {
           paymentId: payment.id,
           returnId: id,
@@ -285,6 +287,8 @@ export class ReturnsService {
         },
       });
       await tx.payment.update({ where: { id: payment.id }, data: { status: total >= payment.amountFils ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
+      // A refund of goods is recorded for VAT purposes with a credit note against the original invoice.
+      await this.invoices.issueCreditNote(tx, refund.id);
 
       // Parcels whose items have all been returned are marked returned; if that is every parcel, so is the order.
       // Accepted quantities are stored when the items are checked, so this return counts too.

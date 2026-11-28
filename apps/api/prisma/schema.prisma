@@ -197,6 +197,7 @@ model Seller {
   businessName   String
   tradeLicenceNo String?
   vatNumber      String? // UAE TRN
+  address        String? // printed on tax invoices
   bankName       String?
   iban           String?
   commissionBps  Int          @default(1500) // 1500 = 15.00%
@@ -413,6 +414,7 @@ model Order {
   payments     Payment[]
   history      OrderStatusHistory[]
   reservations StockReservation[]
+  invoices     TaxInvoice[]
 
   @@index([userId, createdAt])
   @@index([status])
@@ -559,6 +561,61 @@ model ReturnItem {
   orderItem OrderItem @relation(fields: [orderItemId], references: [id])
 
   @@unique([returnId, orderItemId])
+}
+
+enum InvoiceKind {
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum InvoiceScope {
+  GOODS // the items in one parcel, supplied by the seller
+  SERVICES // delivery and cash on delivery fees, supplied by Athleap
+}
+
+/// A tax invoice or credit note. Everything printed on it is copied in when it is issued, so it
+/// never changes afterwards, even if the seller or customer later edits their details.
+model TaxInvoice {
+  id              String       @id @default(cuid())
+  /// Sequential, e.g. INV-2026-000042 or CN-2026-000007.
+  number          String       @unique
+  kind            InvoiceKind
+  scope           InvoiceScope
+  orderId         String
+  /// Set on the goods invoice of a parcel (one per parcel).
+  subOrderId      String?      @unique
+  /// Set on the fees invoice of an order (one per order).
+  serviceOrderId  String?      @unique
+  /// Set on the credit note for a refund (one per refund).
+  refundId        String?      @unique
+  /// A credit note points at the invoice it corrects.
+  parentId        String?
+  /// False when the supplier has no TRN: the document is then a plain invoice with no VAT shown.
+  taxable         Boolean
+  supplierName    String
+  supplierTrn     String?
+  supplierAddress String
+  customerName    String
+  customerAddress String
+  lines           Json
+  netFils         Int
+  vatFils         Int
+  grossFils       Int
+  issuedAt        DateTime
+  createdAt       DateTime     @default(now())
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  parent      TaxInvoice?  @relation("CreditNotes", fields: [parentId], references: [id])
+  creditNotes TaxInvoice[] @relation("CreditNotes")
+
+  @@index([orderId])
+  @@index([issuedAt])
+}
+
+/// Last number used in each invoice series (one series per kind and year), so numbers have no gaps.
+model InvoiceCounter {
+  key  String @id
+  last Int    @default(0)
 }
 
 /// A seller's statement: delivered sales, minus commission, minus refunds for returned items,

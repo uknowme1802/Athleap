@@ -112,6 +112,17 @@ export function createApiClient(opts: ClientOptions) {
     return text;
   }
 
+  /** Same again for a binary file such as a PDF. */
+  async function requestBlob(path: string): Promise<Blob> {
+    let res = await send("GET", path, undefined, true);
+    if (res.status === 401 && opts.tokens?.get() && (await refresh())) res = await send("GET", path, undefined, true);
+    if (!res.ok) {
+      const d = (safeJson(await res.text()) ?? {}) as { message?: string | string[] };
+      throw new ApiError(res.status, Array.isArray(d.message) ? d.message.join(", ") : (d.message ?? `Request failed (${res.status})`));
+    }
+    return res.blob();
+  }
+
   const get = <R>(path: string, q?: Query, auth = false) => request<R>("GET", path + toQueryString(q), undefined, auth);
   const getAuth = <R>(path: string, q?: Query) => get<R>(path, q, true);
   const post = <R>(path: string, body?: unknown, auth = true) => request<R>("POST", path, body ?? {}, auth);
@@ -192,6 +203,14 @@ export function createApiClient(opts: ClientOptions) {
       get: (id: string) => getAuth<T.ReturnRequest>(`/returns/${encodeURIComponent(id)}`),
     },
 
+    /** Tax invoices and credit notes on the signed-in customer's own orders. */
+    invoices: {
+      forOrder: (orderNumber: string) => getAuth<{ items: T.TaxInvoice[] }>(`/orders/${encodeURIComponent(orderNumber)}/invoices`),
+      get: (id: string) => getAuth<T.TaxInvoiceDetail>(`/invoices/${encodeURIComponent(id)}`),
+      /** The printable PDF. */
+      pdf: (id: string) => requestBlob(`/invoices/${encodeURIComponent(id)}/pdf`),
+    },
+
     seller: {
       payouts: (q?: { status?: T.PayoutStatus; page?: number; limit?: number }) => getAuth<T.MyPayouts>("/seller/payouts", q as Query),
       payout: (id: string) => getAuth<T.PayoutDetail>(`/seller/payouts/${encodeURIComponent(id)}`),
@@ -239,6 +258,7 @@ export function createApiClient(opts: ClientOptions) {
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/receive`, inspection),
       refundReturn: (id: string, refund?: { amountFils?: number; note?: string }) =>
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/refund`, refund ?? {}),
+      invoices: (q?: { q?: string; kind?: T.InvoiceKind; page?: number; limit?: number }) => getAuth<T.Page<T.TaxInvoice>>("/admin/invoices", q as Query),
       payouts: (q?: { status?: T.PayoutStatus; sellerId?: string; page?: number; limit?: number }) =>
         getAuth<T.AdminPayouts>("/admin/payouts", q as Query),
       payout: (id: string) => getAuth<T.PayoutDetail>(`/admin/payouts/${encodeURIComponent(id)}`),

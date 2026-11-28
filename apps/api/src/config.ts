@@ -25,6 +25,14 @@ const schema = z.object({
   S3_ENDPOINT: z.string().url().optional(), // for MinIO or another S3-compatible store
   S3_PUBLIC_BASE_URL: z.string().url().optional(), // CDN or bucket URL the browser loads images from
   UPLOAD_DIR: z.string().default(".uploads"),
+  // Printed on tax invoices. Athleap's own stock is invoiced under these details, and every invoice
+  // names Athleap as the marketplace. Without a TRN in production, Athleap's documents are issued
+  // as plain invoices with no VAT shown, so set PLATFORM_TRN before taking real orders.
+  PLATFORM_LEGAL_NAME: z.string().min(2).default("Athleap"),
+  PLATFORM_ADDRESS: z.string().min(2).default("Dubai, United Arab Emirates"),
+  PLATFORM_TRN: isProd
+    ? z.string().regex(/^\d{15}$/, "PLATFORM_TRN must be 15 digits").optional()
+    : z.string().regex(/^\d{15}$/, "PLATFORM_TRN must be 15 digits").default("100000000000003"),
   PUBLIC_API_URL: z.string().url().default("http://localhost:4000"),
 });
 

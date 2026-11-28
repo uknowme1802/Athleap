@@ -17,6 +17,7 @@ type Applicant = {
   businessName: string;
   tradeLicenceNo: string;
   vatNumber?: string;
+  address?: string;
   bankName?: string;
   iban?: string;
 };
@@ -85,6 +86,7 @@ export class SellersService {
               businessName: input.businessName,
               tradeLicenceNo: input.tradeLicenceNo,
               vatNumber: input.vatNumber,
+              address: input.address,
               bankName: input.bankName,
               iban: input.iban,
               staff: { create: { userId, role: "OWNER" } },
@@ -133,6 +135,7 @@ export class SellersService {
       commissionBps: s.commissionBps,
       tradeLicenceNo: s.tradeLicenceNo,
       vatNumber: s.vatNumber,
+      address: s.address,
       bankName: s.bankName,
       iban: maskIban(s.iban),
       role,
