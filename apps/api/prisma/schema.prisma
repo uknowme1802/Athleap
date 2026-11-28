@@ -168,7 +168,7 @@ model OtpCode {
 }
 
 model Address {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   label     String?
   fullName  String
@@ -179,8 +179,8 @@ model Address {
   flat      String?
   latitude  Float?
   longitude Float?
-  isDefault Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isDefault Boolean   @default(false)
+  createdAt DateTime  @default(now())
   deletedAt DateTime? // archived: hidden from the customer but kept because past orders point at it
 
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -283,8 +283,8 @@ model Product {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  brand    Brand     @relation(fields: [brandId], references: [id])
-  category Category  @relation(fields: [categoryId], references: [id])
+  brand    Brand          @relation(fields: [brandId], references: [id])
+  category Category       @relation(fields: [categoryId], references: [id])
   variants Variant[]
   reviews  Review[]
   wishlist WishlistItem[]
@@ -504,43 +504,58 @@ model Payment {
 }
 
 model Refund {
-  id         String       @id @default(cuid())
-  paymentId  String
-  returnId   String?
-  amountFils Int
-  status     RefundStatus @default(PENDING)
-  reason     String?
-  gatewayRef String?
-  createdAt  DateTime     @default(now())
+  id          String       @id @default(cuid())
+  paymentId   String
+  returnId    String?
+  amountFils  Int
+  status      RefundStatus @default(PENDING)
+  reason      String?
+  gatewayRef  String?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
 
   payment Payment @relation(fields: [paymentId], references: [id])
   return  Return? @relation(fields: [returnId], references: [id])
 }
 
 model Return {
-  id         String       @id @default(cuid())
-  subOrderId String
-  userId     String
-  status     ReturnStatus @default(REQUESTED)
-  reason     String
-  note       String?
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  id             String       @id @default(cuid())
+  subOrderId     String
+  userId         String
+  status         ReturnStatus @default(REQUESTED)
+  reason         String // WRONG_ITEM, DEFECTIVE, SIZE_FIT, NOT_AS_DESCRIBED, CHANGED_MIND or OTHER
+  note           String? // what the customer wrote
+  /// Looma's note when approving or rejecting the request.
+  decisionNote   String?
+  /// Looma's note after checking the returned items.
+  inspectionNote String?
+  receivedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   subOrder SubOrder     @relation(fields: [subOrderId], references: [id])
   user     User         @relation(fields: [userId], references: [id])
   items    ReturnItem[]
   refunds  Refund[]
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 model ReturnItem {
-  id          String @id @default(cuid())
-  returnId    String
-  orderItemId String
-  quantity    Int
+  id               String  @id @default(cuid())
+  returnId         String
+  orderItemId      String
+  quantity         Int
+  /// Set when the items are checked: how many are accepted for a refund.
+  acceptedQuantity Int?
+  /// Whether the accepted items go back on the shelf (false for damaged ones).
+  restock          Boolean @default(false)
 
   return    Return    @relation(fields: [returnId], references: [id], onDelete: Cascade)
   orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+
+  @@unique([returnId, orderItemId])
 }
 
 /// A seller's weekly statement: sales minus commission and fees.

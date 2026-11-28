@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import ReturnPanel from "@/components/ReturnPanel";
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING_PAYMENT: "Waiting for payment",
@@ -72,13 +73,15 @@ function OrderView({ number }: { number: string }) {
   if (!order) return <div className="container section">{error ? <div className="error">{error}</div> : "Loading…"}</div>;
 
   const placed = order.status !== "CANCELLED" && order.status !== "PENDING_PAYMENT";
+  // The "thanks" welcome is for a fresh order; later visits just show where it is.
+  const justPlaced = order.status === "PLACED";
   const canCancel = order.paymentMethod === "CASH_ON_DELIVERY" && order.status === "PLACED" && order.parcels.every((p) => p.status === "PENDING");
   const a = order.address;
   return (
     <div className="container section narrow">
       <div className="success">
         {placed && <div className="check-circle">✓</div>}
-        <h1>{placed ? "Thanks, your order is placed" : (STATUS_TEXT[order.status] ?? order.status)}</h1>
+        <h1>{justPlaced ? "Thanks, your order is placed" : (STATUS_TEXT[order.status] ?? order.status)}</h1>
         <p className="muted">
           Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : "Online payment"} · {STATUS_TEXT[order.status] ?? order.status}
         </p>
@@ -109,6 +112,7 @@ function OrderView({ number }: { number: string }) {
         <div className="row-between total"><span>Total</span><span>{aed(order.totalFils)}</span></div>
         <div className="muted small">Includes VAT of {aed(order.vatFils)}</div>
       </div>
+      <ReturnPanel order={order} onChanged={() => void api().orders.get(number).then(setOrder).catch(() => undefined)} />
       <div className="row-between wrap" style={{ marginTop: 16 }}>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>
         {canCancel && <button className="btn btn-ghost" onClick={cancel} disabled={busy}>Cancel order</button>}

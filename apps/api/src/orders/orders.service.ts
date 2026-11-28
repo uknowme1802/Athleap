@@ -9,7 +9,7 @@ import {
 } from "@nestjs/common";
 import { OrderStatus, PaymentMethod, Prisma } from "@prisma/client";
 import { randomInt } from "node:crypto";
-import { availableQty, COD_MAX_TOTAL_FILS, isBuyable, orderTotals } from "@looma/shared";
+import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, orderTotals, returnDeadline } from "@looma/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 import { RESERVATION_MINUTES } from "./orders.dto";
@@ -32,7 +32,7 @@ export const orderInclude = {
     orderBy: { id: "asc" },
     include: {
       seller: { select: { slug: true, businessName: true, isLooma: true } },
-      items: { orderBy: { id: "asc" } },
+      items: { orderBy: { id: "asc" }, include: { returnItems: { select: { quantity: true, return: { select: { status: true } } } } } },
     },
   },
 } satisfies Prisma.OrderInclude;
@@ -69,12 +69,19 @@ export function view(o: OrderRow) {
       trackingNumber: s.trackingNumber,
       shippedAt: s.shippedAt,
       deliveredAt: s.deliveredAt,
+      // Delivered parcels can be returned for 14 days.
+      returnableUntil: s.status === "DELIVERED" && s.deliveredAt && canStillReturn(s.deliveredAt) ? returnDeadline(s.deliveredAt) : null,
       items: s.items.map((i) => ({
         offerId: i.offerId,
         title: i.titleSnapshot,
         unitPriceFils: i.unitPriceFils,
         quantity: i.quantity,
         lineTotalFils: i.unitPriceFils * i.quantity,
+        // How many of this item can still be sent back (rejected requests do not count).
+        returnableQuantity:
+          s.status === "DELIVERED" && s.deliveredAt && canStillReturn(s.deliveredAt)
+            ? Math.max(0, i.quantity - i.returnItems.filter((r) => r.return.status !== "REJECTED").reduce((n, r) => n + r.quantity, 0))
+            : 0,
       })),
     })),
     history: o.history.map((h) => ({ status: h.status, note: h.note, at: h.createdAt })),

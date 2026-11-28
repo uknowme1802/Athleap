@@ -174,6 +174,12 @@ export function createApiClient(opts: ClientOptions) {
       cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
     },
 
+    returns: {
+      request: (r: T.NewReturn) => post<T.ReturnRequest>("/returns", r),
+      list: (q?: { orderNumber?: string; page?: number; limit?: number }) => getAuth<T.Page<T.ReturnRequest>>("/returns", q as Query),
+      get: (id: string) => getAuth<T.ReturnRequest>(`/returns/${encodeURIComponent(id)}`),
+    },
+
     seller: {
       apply: (a: T.SellerApplication) => post<T.SellerAccount>("/seller/apply", a),
       me: () => getAuth<T.SellerAccount>("/seller/me"),
@@ -209,6 +215,16 @@ export function createApiClient(opts: ClientOptions) {
       order: (number: string) => getAuth<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}`),
       updateParcel: (number: string, parcelId: string, update: T.ParcelUpdate) =>
         post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/parcels/${encodeURIComponent(parcelId)}/status`, update),
+      returns: (q?: { status?: T.ReturnStatus; q?: string; page?: number; limit?: number }) =>
+        getAuth<T.Page<T.AdminReturn>>("/admin/returns", q as Query),
+      returnRequest: (id: string) => getAuth<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}`),
+      decideReturn: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
+        post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/decision`, { decision, note }),
+      pickedUpReturn: (id: string) => post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/picked-up`),
+      receiveReturn: (id: string, inspection: T.ReturnInspection) =>
+        post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/receive`, inspection),
+      refundReturn: (id: string, refund?: { amountFils?: number; note?: string }) =>
+        post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/refund`, refund ?? {}),
       cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
     },
 

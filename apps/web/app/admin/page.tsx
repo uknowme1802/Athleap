@@ -15,6 +15,7 @@ export default function AdminHome() {
     { label: "Listings waiting for review", n: data.pending.listings, href: "/admin/listings" },
     { label: "Brand requests waiting", n: data.pending.brandRequests, href: "/admin/brand-requests" },
     { label: "New orders to start", n: data.orders.PLACED ?? 0, href: "/admin/orders?status=PLACED" },
+    { label: "Returns to decide or refund", n: data.pending.returns, href: "/admin/returns" },
   ];
 
   return (

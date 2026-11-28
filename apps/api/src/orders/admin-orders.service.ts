@@ -54,10 +54,12 @@ export class AdminOrdersService {
   constructor(private readonly db: PrismaService) {}
 
   async stats() {
-    const [pendingSellers, pendingOffers, pendingBrandRequests, byStatus, revenue, today] = await Promise.all([
+    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, byStatus, revenue, today] = await Promise.all([
       this.db.seller.count({ where: { status: "PENDING" } }),
       this.db.offer.count({ where: { status: "PENDING_REVIEW" } }),
       this.db.brandAuthorisation.count({ where: { approvedAt: null } }),
+      // Requests waiting for a decision, and checked returns waiting for a refund.
+      this.db.return.count({ where: { status: { in: ["REQUESTED", "RECEIVED"] } } }),
       this.db.order.groupBy({ by: ["status"], _count: { _all: true } }),
       this.db.order.aggregate({
         where: { status: { in: ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED"] } },
@@ -69,7 +71,7 @@ export class AdminOrdersService {
     const orders: Record<string, number> = {};
     for (const r of byStatus) orders[r.status] = r._count._all;
     return {
-      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests },
+      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns },
       orders,
       ordersToday: today,
       salesFils: revenue._sum.totalFils ?? 0,

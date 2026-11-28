@@ -9,6 +9,7 @@ import { CartModule } from "./cart/cart.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 import { AddressesModule } from "./addresses/addresses.module";
 import { OrdersModule } from "./orders/orders.module";
+import { ReturnsModule } from "./returns/returns.module";
 import { SearchModule } from "./search/search.module";
 import { SellersModule } from "./sellers/sellers.module";
 import { UploadsModule } from "./uploads/uploads.module";
@@ -27,6 +28,7 @@ import { UploadsModule } from "./uploads/uploads.module";
     WishlistModule,
     AddressesModule,
     OrdersModule,
+    ReturnsModule,
     SearchModule,
     SellersModule,
     UploadsModule,

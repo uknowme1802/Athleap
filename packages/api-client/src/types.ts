@@ -211,7 +211,9 @@ export interface Order {
     trackingNumber: string | null;
     shippedAt: string | null;
     deliveredAt: string | null;
-    items: { offerId: string; title: string; unitPriceFils: number; quantity: number; lineTotalFils: number }[];
+    /** Set while a delivered parcel can still be returned. */
+    returnableUntil: string | null;
+    items: { offerId: string; title: string; unitPriceFils: number; quantity: number; lineTotalFils: number; returnableQuantity: number }[];
   }[];
   history: { status: string; note: string | null; at: string }[];
 }
@@ -310,7 +312,7 @@ export type OrderStatus =
 export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
 export interface AdminStats {
-  pending: { sellers: number; listings: number; brandRequests: number };
+  pending: { sellers: number; listings: number; brandRequests: number; returns: number };
   orders: Partial<Record<OrderStatus, number>>;
   ordersToday: number;
   salesFils: number;
@@ -374,4 +376,47 @@ export interface ParcelUpdate {
   status: "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED";
   carrier?: string;
   trackingNumber?: string;
+}
+
+// ───────────── returns and refunds ─────────────
+
+export type ReturnStatus = "REQUESTED" | "APPROVED" | "PICKED_UP" | "RECEIVED" | "REFUNDED" | "REJECTED";
+export type ReturnReason = "WRONG_ITEM" | "DEFECTIVE" | "SIZE_FIT" | "NOT_AS_DESCRIBED" | "CHANGED_MIND" | "OTHER";
+
+export interface ReturnRequest {
+  id: string;
+  orderNumber: string;
+  seller: string;
+  status: ReturnStatus;
+  reason: ReturnReason;
+  note: string | null;
+  /** Looma's reason when a request is rejected. */
+  decisionNote: string | null;
+  createdAt: string;
+  /** `acceptedQuantity` is filled in once Looma has checked the items. */
+  items: { title: string; quantity: number; acceptedQuantity: number | null }[];
+  refundFils: number;
+}
+
+export interface NewReturn {
+  orderNumber: string;
+  reason: ReturnReason;
+  note?: string;
+  items: { offerId: string; quantity: number }[];
+}
+
+export interface AdminReturn extends Omit<ReturnRequest, "items"> {
+  inspectionNote: string | null;
+  receivedAt: string | null;
+  customer: { name: string | null; phone: string };
+  sellerSlug: string;
+  /** What the accepted items are worth. */
+  dueFils: number;
+  items: { id: string; title: string; unitPriceFils: number; quantity: number; acceptedQuantity: number | null; restock: boolean }[];
+  refunds: { id: string; amountFils: number; status: string; reason: string | null; completedAt: string | null }[];
+}
+
+export interface ReturnInspection {
+  items: { returnItemId: string; acceptedQuantity: number; restock: boolean }[];
+  note?: string;
 }
