@@ -100,6 +100,18 @@ export function createApiClient(opts: ClientOptions) {
     return data as R;
   }
 
+  /** Same as `request`, but for a text file such as a CSV download. */
+  async function requestText(path: string): Promise<string> {
+    let res = await send("GET", path, undefined, true);
+    if (res.status === 401 && opts.tokens?.get() && (await refresh())) res = await send("GET", path, undefined, true);
+    const text = await res.text();
+    if (!res.ok) {
+      const d = (safeJson(text) ?? {}) as { message?: string | string[] };
+      throw new ApiError(res.status, Array.isArray(d.message) ? d.message.join(", ") : (d.message ?? `Request failed (${res.status})`));
+    }
+    return text;
+  }
+
   const get = <R>(path: string, q?: Query, auth = false) => request<R>("GET", path + toQueryString(q), undefined, auth);
   const getAuth = <R>(path: string, q?: Query) => get<R>(path, q, true);
   const post = <R>(path: string, body?: unknown, auth = true) => request<R>("POST", path, body ?? {}, auth);
@@ -181,6 +193,8 @@ export function createApiClient(opts: ClientOptions) {
     },
 
     seller: {
+      payouts: (q?: { status?: T.PayoutStatus; page?: number; limit?: number }) => getAuth<T.MyPayouts>("/seller/payouts", q as Query),
+      payout: (id: string) => getAuth<T.PayoutDetail>(`/seller/payouts/${encodeURIComponent(id)}`),
       apply: (a: T.SellerApplication) => post<T.SellerAccount>("/seller/apply", a),
       me: () => getAuth<T.SellerAccount>("/seller/me"),
       catalog: (q: string) => getAuth<{ items: T.CatalogVariant[] }>("/seller/catalog", { q }),
@@ -225,6 +239,16 @@ export function createApiClient(opts: ClientOptions) {
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/receive`, inspection),
       refundReturn: (id: string, refund?: { amountFils?: number; note?: string }) =>
         post<T.AdminReturn>(`/admin/returns/${encodeURIComponent(id)}/refund`, refund ?? {}),
+      payouts: (q?: { status?: T.PayoutStatus; sellerId?: string; page?: number; limit?: number }) =>
+        getAuth<T.AdminPayouts>("/admin/payouts", q as Query),
+      payout: (id: string) => getAuth<T.PayoutDetail>(`/admin/payouts/${encodeURIComponent(id)}`),
+      generatePayouts: (input?: { sellerId?: string; periodEnd?: string }) =>
+        post<{ created: T.Payout[]; skipped: number; periodEnd: string }>("/admin/payouts/generate", input ?? {}),
+      approvePayout: (id: string) => post<T.PayoutDetail>(`/admin/payouts/${encodeURIComponent(id)}/approve`),
+      payPayout: (id: string, reference?: string) => post<T.PayoutDetail>(`/admin/payouts/${encodeURIComponent(id)}/paid`, { reference }),
+      discardPayout: (id: string) => post<{ id: string; discarded: boolean }>(`/admin/payouts/${encodeURIComponent(id)}/discard`),
+      /** The bank transfer file, as CSV text. */
+      payoutsCsv: (status: "APPROVED" | "PAID" = "APPROVED") => requestText(`/admin/payouts/export${toQueryString({ status })}`),
       cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
     },
 

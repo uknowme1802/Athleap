@@ -530,11 +530,14 @@ model Return {
   /// Looma's note after checking the returned items.
   inspectionNote String?
   receivedAt     DateTime?
+  /// The seller statement that took this refund off the seller's pay.
+  payoutId       String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   subOrder SubOrder     @relation(fields: [subOrderId], references: [id])
   user     User         @relation(fields: [userId], references: [id])
+  payout   Payout?      @relation(fields: [payoutId], references: [id])
   items    ReturnItem[]
   refunds  Refund[]
 
@@ -558,22 +561,31 @@ model ReturnItem {
   @@unique([returnId, orderItemId])
 }
 
-/// A seller's weekly statement: sales minus commission and fees.
+/// A seller's statement: delivered sales, minus commission, minus refunds for returned items,
+/// plus the commission given back on those refunds. net = gross - commission - refunds + commissionBack.
 model Payout {
-  id             String       @id @default(cuid())
-  sellerId       String
-  periodStart    DateTime
-  periodEnd      DateTime
-  grossFils      Int
-  commissionFils Int
-  feesFils       Int          @default(0)
-  netFils        Int
-  status         PayoutStatus @default(DRAFT)
-  paidAt         DateTime?
-  createdAt      DateTime     @default(now())
+  id                 String       @id @default(cuid())
+  sellerId           String
+  periodStart        DateTime
+  periodEnd          DateTime
+  grossFils          Int
+  commissionFils     Int
+  feesFils           Int          @default(0)
+  refundsFils        Int          @default(0)
+  commissionBackFils Int          @default(0)
+  netFils            Int
+  status             PayoutStatus @default(DRAFT)
+  /// Bank transfer number, recorded when the payout is marked paid.
+  reference          String?
+  approvedAt         DateTime?
+  paidAt             DateTime?
+  createdAt          DateTime     @default(now())
 
   seller    Seller     @relation(fields: [sellerId], references: [id])
   subOrders SubOrder[]
+  returns   Return[]
+
+  @@index([status])
 
   @@unique([sellerId, periodStart, periodEnd])
 }

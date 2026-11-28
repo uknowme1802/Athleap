@@ -420,3 +420,50 @@ export interface ReturnInspection {
   items: { returnItemId: string; acceptedQuantity: number; restock: boolean }[];
   note?: string;
 }
+
+// ───────────────────────────── seller payouts ─────────────────────────────
+
+export type PayoutStatus = "DRAFT" | "APPROVED" | "PAID";
+
+/** A seller's statement. net = gross - commission - refunds + commissionBack. */
+export interface Payout {
+  id: string;
+  seller: { id: string; slug: string; businessName: string; bankName: string | null; iban: string | null };
+  periodStart: string;
+  periodEnd: string;
+  grossFils: number;
+  commissionFils: number;
+  refundsFils: number;
+  commissionBackFils: number;
+  netFils: number;
+  status: PayoutStatus;
+  reference: string | null;
+  approvedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  parcelCount: number;
+  returnCount: number;
+}
+
+export interface PayoutDetail extends Payout {
+  sales: { orderNumber: string; deliveredAt: string | null; subtotalFils: number; commissionFils: number }[];
+  refunds: { returnId: string; orderNumber: string; refundedFils: number; commissionBackFils: number }[];
+}
+
+export interface PayoutTotals {
+  grossFils: number;
+  commissionFils: number;
+  refundsFils: number;
+  commissionBackFils: number;
+  netFils: number;
+}
+
+/** The seller's own list, with what the next statement would hold. */
+export interface MyPayouts extends Page<Payout> {
+  upcoming: PayoutTotals & { parcelCount: number };
+}
+
+/** The admin list, with the amount and count in each status. */
+export interface AdminPayouts extends Page<Payout> {
+  totals: Partial<Record<PayoutStatus, { count: number; netFils: number }>>;
+}

@@ -42,3 +42,17 @@ export function parseCsv(text: string): Record<string, string>[] {
   const header = nonEmpty[0].map((h) => h.trim().toLowerCase());
   return nonEmpty.slice(1).map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? "").trim()])));
 }
+
+/**
+ * One CSV line for a file someone will open in a spreadsheet or upload to a bank. Values that start
+ * with = + - @ are prefixed with an apostrophe so a spreadsheet never runs them as a formula.
+ */
+export function csvRow(values: (string | number)[]): string {
+  return values
+    .map((v) => {
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s) && typeof v === "string") s = `'${s}`;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    })
+    .join(",");
+}

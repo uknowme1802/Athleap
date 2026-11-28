@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, type BulkResult, type CatalogVariant, type Page, type SellerAccount, type SellerOffer } from "@looma/api-client";
+import { ApiError, type BulkResult, type CatalogVariant, type MyPayouts, type Page, type PayoutDetail, type SellerAccount, type SellerOffer } from "@looma/api-client";
 import { api } from "@/lib/api";
+import { aedExact } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
 
@@ -124,7 +125,7 @@ function Apply({ onDone }: { onDone: () => void }) {
 
 // ───────────────────────────── dashboard ─────────────────────────────
 
-type Tab = "overview" | "listings" | "add" | "bulk";
+type Tab = "overview" | "listings" | "add" | "bulk" | "payouts";
 
 function Dashboard({ seller, reload }: { seller: SellerAccount; reload: () => void }) {
   const [tab, setTab] = useState<Tab>("overview");
@@ -142,6 +143,7 @@ function Dashboard({ seller, reload }: { seller: SellerAccount; reload: () => vo
             ["listings", `Listings (${total})`],
             ["add", "Add a listing"],
             ["bulk", "Bulk upload"],
+            ...(!seller.isLooma && seller.role === "OWNER" ? [["payouts", "Payouts"] as [Tab, string]] : []),
           ] as [Tab, string][]
         ).map(([id, label]) => (
           <button key={id} className={"tab" + (tab === id ? " on" : "")} onClick={() => setTab(id)}>{label}</button>
@@ -152,6 +154,7 @@ function Dashboard({ seller, reload }: { seller: SellerAccount; reload: () => vo
       {tab === "listings" && <Listings />}
       {tab === "add" && <AddListing onAdded={() => { reload(); setTab("listings"); }} />}
       {tab === "bulk" && <BulkUpload onDone={reload} />}
+      {tab === "payouts" && <Payouts />}
     </div>
   );
 }
@@ -222,6 +225,86 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
       <strong>{value}</strong>
       {hint && <span className="muted small">{hint}</span>}
     </div>
+  );
+}
+
+// ───────────────────────────── payouts ─────────────────────────────
+
+const PAYOUT_STATUS: Record<string, string> = { APPROVED: "Approved: payment coming", PAID: "Paid" };
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function Payouts() {
+  const [data, setData] = useState<MyPayouts | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<PayoutDetail | null>(null);
+
+  useEffect(() => {
+    api().seller.payouts({ limit: 50 }).then(setData).catch((e) => setError(errorText(e)));
+  }, []);
+
+  async function show(id: string) {
+    if (open?.id === id) return setOpen(null);
+    try {
+      setOpen(await api().seller.payout(id));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  const u = data?.upcoming;
+  return (
+    <>
+      {error && <div className="error">{error}</div>}
+      {u && (
+        <div className="stats">
+          <Stat label="Not yet on a statement" value={aedExact(u.netFils)} hint={`${u.parcelCount} delivered parcels, after commission and refunds`} />
+          <Stat label="Sales" value={aedExact(u.grossFils)} />
+          <Stat label="Athleap commission" value={aedExact(u.commissionFils)} />
+          <Stat label="Refunds for returns" value={aedExact(u.refundsFils - u.commissionBackFils)} hint="Net of commission given back" />
+        </div>
+      )}
+      <p className="muted small">Athleap makes a statement from your delivered orders and pays it by bank transfer. When a customer returns an item, the refund comes off your next statement and we give back the commission on it.</p>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>Up to</th><th>Sales</th><th>Commission</th><th>Refunds</th><th>Paid to you</th><th>Status</th><th /></tr>
+          </thead>
+          <tbody>
+            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {data?.items.filter((p) => p.status !== "DRAFT").length === 0 && <tr><td colSpan={7} className="muted">No statements yet.</td></tr>}
+            {data?.items.map((p) => (
+              <tr key={p.id}>
+                <td>{shortDate(p.periodEnd)}</td>
+                <td>{aedExact(p.grossFils)}</td>
+                <td>{aedExact(p.commissionFils)}</td>
+                <td>{p.refundsFils ? aedExact(p.refundsFils - p.commissionBackFils) : "—"}</td>
+                <td><strong>{aedExact(p.netFils)}</strong></td>
+                <td className="small">{PAYOUT_STATUS[p.status] ?? p.status}{p.reference ? ` · ${p.reference}` : ""}</td>
+                <td><button className="link-btn" onClick={() => show(p.id)}>{open?.id === p.id ? "Hide" : "Details"}</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {open && (
+        <div className="panel">
+          <h3>Statement up to {shortDate(open.periodEnd)}</h3>
+          <div className="table-wrap" style={{ boxShadow: "none" }}>
+            <table className="table">
+              <thead><tr><th>Order</th><th>Delivered</th><th>Sales</th><th>Commission</th></tr></thead>
+              <tbody>
+                {open.sales.map((s) => (
+                  <tr key={s.orderNumber}><td>{s.orderNumber}</td><td className="small">{s.deliveredAt ? shortDate(s.deliveredAt) : "—"}</td><td>{aedExact(s.subtotalFils)}</td><td>{aedExact(s.commissionFils)}</td></tr>
+                ))}
+                {open.refunds.map((r) => (
+                  <tr key={r.returnId}><td>{r.orderNumber} (returned)</td><td className="small">—</td><td>− {aedExact(r.refundedFils)}</td><td>+ {aedExact(r.commissionBackFils)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
