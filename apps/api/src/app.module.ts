@@ -9,6 +9,7 @@ import { CartModule } from "./cart/cart.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 import { AddressesModule } from "./addresses/addresses.module";
 import { CourierModule } from "./courier/courier.module";
+import { PaymentsModule } from "./payments/payments.module";
 import { FraudModule } from "./fraud/fraud.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { NotificationsModule } from "./notifications/notifications.module";
@@ -36,6 +37,7 @@ import { UploadsModule } from "./uploads/uploads.module";
     FraudModule,
     OrdersModule,
     CourierModule,
+    PaymentsModule,
     InvoicesModule,
     ReturnsModule,
     PayoutsModule,

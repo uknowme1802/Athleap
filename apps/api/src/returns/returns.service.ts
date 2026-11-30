@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Prisma, ReturnStatus } from "@prisma/client";
 import { canStillReturn, returnDeadline } from "@looma/shared";
 import { InvoicesService } from "../invoices/invoices.service";
+import { RefundService } from "../payments/refund.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
@@ -76,6 +77,7 @@ export class ReturnsService {
     private readonly search: SearchIndexer,
     private readonly invoices: InvoicesService,
     private readonly notifications: NotificationsService,
+    private readonly refunds: RefundService,
   ) {}
 
   // ───────────────────────────────── customers ─────────────────────────────────
@@ -263,7 +265,7 @@ export class ReturnsService {
   /**
    * Records the refund for the accepted items (delivery and cash on delivery fees are not
    * refunded). With cash on delivery the customer is paid by bank transfer; record it here once
-   * it has been sent. Online payments will go through the payment provider when it is connected.
+   * it has been sent. Online payments are sent back through the payment provider.
    */
   async refund(adminId: string, id: string, input: { amountFils?: number; note?: string }) {
     const ret = await this.find(id);
@@ -283,23 +285,14 @@ export class ReturnsService {
       const moved = await tx.return.updateMany({ where: { id, status: "RECEIVED" }, data: { status: "REFUNDED" } });
       if (moved.count === 0) throw new ConflictException("Someone else just updated this return. Please reload.");
 
-      // Lock the payment so two refunds at once cannot pay out more than the customer paid.
-      await tx.$queryRaw`SELECT "id" FROM "Payment" WHERE "id" = ${payment.id} FOR UPDATE`;
-      const prior = await tx.refund.aggregate({ where: { paymentId: payment.id, status: { in: ["PENDING", "COMPLETED"] } }, _sum: { amountFils: true } });
-      const total = (prior._sum.amountFils ?? 0) + amount;
-      if (total > payment.amountFils) throw new ConflictException("That would refund more than the customer paid");
-
-      const refund = await tx.refund.create({
-        data: {
-          paymentId: payment.id,
-          returnId: id,
-          amountFils: amount,
-          status: "COMPLETED",
-          completedAt: new Date(),
-          reason: input.note || `Return ${id}`,
-        },
+      // Online payments go back through the payment provider; cash on delivery refunds are recorded after the bank transfer.
+      const refund = await this.refunds.refund(tx, {
+        paymentId: payment.id,
+        amountFils: amount,
+        reason: input.note || `Return ${id}`,
+        returnId: id,
+        idempotencyKey: `return-${id}`,
       });
-      await tx.payment.update({ where: { id: payment.id }, data: { status: total >= payment.amountFils ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
       // A refund of goods is recorded for VAT purposes with a credit note against the original invoice.
       await this.invoices.issueCreditNote(tx, refund.id);
       await this.notifications.toUser(

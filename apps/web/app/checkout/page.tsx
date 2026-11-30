@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { orderTotals } from "@looma/shared";
-import { ApiError, type Address } from "@looma/api-client";
+import { ApiError, type Address, type PaymentMethod, type PaymentOptions } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { EMIRATES } from "@/lib/constants";
 import { aed, dirhams } from "@/lib/format";
@@ -28,6 +28,8 @@ function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<PaymentOptions | null>(null);
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -46,7 +48,26 @@ function Checkout() {
     };
   }, []);
 
-  if (!ready || addresses === null) return <div className="container section">Loading…</div>;
+  useEffect(() => {
+    let live = true;
+    api()
+      .payments.options()
+      .then((o) => {
+        if (!live) return;
+        setOptions(o);
+        setMethod((m) => m ?? (o.card ? "CARD" : "CASH_ON_DELIVERY"));
+      })
+      .catch(() => {
+        if (!live) return;
+        setOptions({ card: false, upi: false, sandbox: false, aedToInr: 0 });
+        setMethod((m) => m ?? "CASH_ON_DELIVERY");
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!ready || addresses === null || !options || !method) return <div className="container section">Loading…</div>;
 
   if (cart.lines.length === 0)
     return (
@@ -56,7 +77,9 @@ function Checkout() {
       </div>
     );
 
-  const t = orderTotals(cart.subtotalFils, "CASH_ON_DELIVERY");
+  const t = orderTotals(cart.subtotalFils, method);
+  const online = method === "CARD" || method === "UPI";
+  const codTooBig = orderTotals(cart.subtotalFils, "CASH_ON_DELIVERY").totalFils > 100_000;
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -82,9 +105,10 @@ function Checkout() {
         setAddressId(created.id);
         setAdding(false);
       }
-      const order = await api().orders.checkout(id, "CASH_ON_DELIVERY");
+      const order = await api().orders.checkout(id, method);
+      // The cart stays until an online payment lands, so only a placed order empties it.
       await reloadCart();
-      router.push(`/order/${order.number}`);
+      router.push(online ? `/pay/${order.number}` : `/order/${order.number}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400 && err.errors.length) {
         setFieldErrors(Object.fromEntries(err.errors.filter((x) => x.field).map((x) => [x.field!, x.message])));
@@ -133,14 +157,19 @@ function Checkout() {
 
           <fieldset className="panel">
             <legend>2. Payment</legend>
-            <label className="offer on">
-              <input type="radio" checked readOnly />
-              <span className="grow"><strong>Cash on delivery</strong><span className="muted small"> {aed(t.codFeeFils)} fee · orders up to {dirhams(1000)}</span></span>
+            <label className={"offer" + (method === "CARD" ? " on" : "") + (options.card ? "" : " off")}>
+              <input type="radio" name="method" checked={method === "CARD"} disabled={!options.card} onChange={() => setMethod("CARD")} />
+              <span className="grow"><strong>Credit or debit card</strong><span className="muted small"> {options.card ? "Visa, Mastercard · no extra fee" : "Not available right now"}</span></span>
             </label>
-            <label className="offer" style={{ opacity: 0.6 }}>
-              <input type="radio" disabled />
-              <span className="grow"><strong>Credit or debit card</strong><span className="muted small"> Coming soon</span></span>
+            <label className={"offer" + (method === "UPI" ? " on" : "") + (options.upi ? "" : " off")}>
+              <input type="radio" name="method" checked={method === "UPI"} disabled={!options.upi} onChange={() => setMethod("UPI")} />
+              <span className="grow"><strong>UPI QR code</strong><span className="muted small"> {options.upi ? "Scan with any UPI app · no extra fee" : "Not available right now"}</span></span>
             </label>
+            <label className={"offer" + (method === "CASH_ON_DELIVERY" ? " on" : "") + (codTooBig ? " off" : "")}>
+              <input type="radio" name="method" checked={method === "CASH_ON_DELIVERY"} disabled={codTooBig} onChange={() => setMethod("CASH_ON_DELIVERY")} />
+              <span className="grow"><strong>Cash on delivery</strong><span className="muted small"> {aed(1000)} fee · orders up to {dirhams(1000)}{codTooBig ? " (your order is over this)" : ""}</span></span>
+            </label>
+            {online && <p className="muted small" style={{ margin: "4px 0 0" }}>You will pay on the next step. Your items are held for 15 minutes.</p>}
           </fieldset>
           {error && <div className="error">{error}</div>}
         </div>
@@ -156,11 +185,11 @@ function Checkout() {
           <hr />
           <div className="row-between"><span>Subtotal</span><span>{aed(t.subtotalFils)}</span></div>
           <div className="row-between"><span>Delivery</span><span>{t.deliveryFeeFils === 0 ? "Free" : aed(t.deliveryFeeFils)}</span></div>
-          <div className="row-between"><span>Cash on delivery fee</span><span>{aed(t.codFeeFils)}</span></div>
+          {t.codFeeFils > 0 && <div className="row-between"><span>Cash on delivery fee</span><span>{aed(t.codFeeFils)}</span></div>}
           <hr />
           <div className="row-between total"><span>Total</span><span>{aed(t.totalFils)}</span></div>
           <div className="muted small">Includes VAT of {aed(t.vatFils)}</div>
-          <button className="btn btn-primary block" disabled={busy || cart.hasIssues || (!adding && !addressId)}>Place order</button>
+          <button className="btn btn-primary block" disabled={busy || cart.hasIssues || (!adding && !addressId)}>{online ? "Continue to payment" : "Place order"}</button>
         </aside>
       </form>
     </div>

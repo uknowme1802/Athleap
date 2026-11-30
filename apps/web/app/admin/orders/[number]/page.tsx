@@ -127,7 +127,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
         <div className="panel">
           <h3>Payment</h3>
           <p>
-            {order.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : humanise(order.paymentMethod)}
+            {order.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : (order.paymentMethod === "UPI" ? "UPI" : humanise(order.paymentMethod))}
             {order.payments.map((p, i) => <span key={i}> · <StatusTag status={p.status} /></span>)}
           </p>
           <table className="table"><tbody>

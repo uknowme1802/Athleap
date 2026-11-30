@@ -4,6 +4,7 @@ import { z } from "zod";
 import { closeShipmentOnDelivery } from "../courier/shipment-sync";
 import { labelled } from "../fraud/fraud.service";
 import { InvoicesService } from "../invoices/invoices.service";
+import { RefundService } from "../payments/refund.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { shipmentView } from "../courier/shipment.view";
@@ -68,6 +69,7 @@ export class AdminOrdersService {
     private readonly invoices: InvoicesService,
     private readonly notifications: NotificationsService,
     private readonly orders: OrdersService,
+    private readonly refunds: RefundService,
   ) {}
 
   async stats() {
@@ -247,21 +249,14 @@ export class AdminOrdersService {
       if (!["PLACED", "CONFIRMED"].includes(order.status) || order.subOrders.some((s) => s.status === "SHIPPED" || s.status === "DELIVERED")) {
         throw new ConflictException("Only orders that have not been shipped can be rejected");
       }
-      if (order.paymentMethod !== "CASH_ON_DELIVERY") throw new ConflictException("Orders paid online need a refund, which is not available yet");
       await this.db.$transaction((tx) => this.cancelInTx(tx, adminId, order, input.note ?? "We could not verify this order", true));
     }
     return this.get(number);
   }
 
-  /**
-   * Cancels an order that has not left the warehouse and puts its stock back. Paid online orders
-   * need a refund, which arrives with the payment gateway, so they are refused for now.
-   */
+  /** Cancels an order that has not left the warehouse and puts its stock back. An order paid online is refunded in full. */
   async cancel(adminId: string, number: string, reason?: string) {
     const order = await this.find(number);
-    if (order.paymentMethod !== "CASH_ON_DELIVERY") {
-      throw new ConflictException("Orders paid online need a refund, which is not available yet");
-    }
     if (!["PLACED", "CONFIRMED"].includes(order.status) || order.subOrders.some((s) => s.status === "SHIPPED" || s.status === "DELIVERED")) {
       throw new ConflictException("Only orders that have not been shipped can be cancelled");
     }
@@ -283,10 +278,13 @@ export class AdminOrdersService {
       }
       await tx.subOrder.updateMany({ where: { orderId: order.id }, data: { status: "CANCELLED" } });
       await tx.payment.updateMany({ where: { orderId: order.id, status: "PENDING" }, data: { status: "FAILED" } });
+      // Paid online: the customer gets everything back, delivery included, since nothing was shipped.
+      const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");
+      if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: reason ? `Order cancelled: ${reason}` : "Order cancelled by Athleap", idempotencyKey: `cancel-${order.id}` });
       await tx.orderStatusHistory.create({
         data: { orderId: order.id, status: "CANCELLED", note: reason ? `Cancelled by Athleap: ${reason}` : "Cancelled by Athleap" },
       });
-      await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: true, reason: reason ?? null }, `cancelled:${order.id}`);
+      await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: true, reason: reason ?? null, ...(paid ? { refundFils: paid.amountFils } : {}) }, `cancelled:${order.id}`);
       await tx.auditLog.create({
         data: {
           actorId: adminId,

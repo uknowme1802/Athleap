@@ -5,7 +5,7 @@ export type Message =
   | { name: "ORDER_OUT_FOR_DELIVERY"; orderNumber: string; seller: string; cashFils: number | null }
   | { name: "DELIVERY_FAILED"; orderNumber: string; seller: string; attempt: number; willRetry: boolean }
   | { name: "ORDER_DELIVERED"; orderNumber: string; seller: string }
-  | { name: "ORDER_CANCELLED"; orderNumber: string; byStaff: boolean; reason: string | null }
+  | { name: "ORDER_CANCELLED"; orderNumber: string; byStaff: boolean; reason: string | null; refundFils?: number }
   | { name: "RETURN_REQUESTED"; orderNumber: string }
   | { name: "RETURN_APPROVED"; orderNumber: string; note: string | null }
   | { name: "RETURN_REJECTED"; orderNumber: string; note: string | null }
@@ -72,10 +72,11 @@ export function render(m: Message, webUrl: string): Rendered {
       };
     case "ORDER_CANCELLED": {
       const why = m.byStaff ? "We are sorry, Athleap had to cancel it." : "As you asked, it is cancelled.";
+      const money = m.refundFils ? `We are refunding ${aed(m.refundFils)} to the payment method you used. It can take a few days to show.` : "You will not be charged.";
       return {
         subject: `Your Athleap order ${m.orderNumber} was cancelled`,
-        short: `Athleap: order ${m.orderNumber} is cancelled. ${withNote(why, m.reason)} You will not be charged.`,
-        long: email([`Order ${m.orderNumber} is cancelled. ${withNote(why, m.reason)}`, "You will not be charged for it."]),
+        short: `Athleap: order ${m.orderNumber} is cancelled. ${withNote(why, m.reason)} ${money}`,
+        long: email([`Order ${m.orderNumber} is cancelled. ${withNote(why, m.reason)}`, money]),
       };
     }
     case "RETURN_REQUESTED":

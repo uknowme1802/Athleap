@@ -77,7 +77,7 @@ function Orders() {
                 <td className="small">{dateTime(o.createdAt)}</td>
                 <td>{o.customer.name}<div className="muted small">{o.customer.phone} · {o.customer.emirate}</div></td>
                 <td className="small">{o.sellers.join(", ")}</td>
-                <td className="small">{o.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : humanise(o.paymentMethod)}</td>
+                <td className="small">{o.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : (o.paymentMethod === "UPI" ? "UPI" : humanise(o.paymentMethod))}</td>
                 <td>{aed(o.totalFils)}</td>
                 <td><StatusTag status={o.status} />{o.riskStatus === "REVIEW" && <> <span className="tag tag-sale">Held</span></>}</td>
               </tr>

@@ -25,6 +25,10 @@ const schema = z.object({
   S3_ENDPOINT: z.string().url().optional(), // for MinIO or another S3-compatible store
   S3_PUBLIC_BASE_URL: z.string().url().optional(), // CDN or bucket URL the browser loads images from
   UPLOAD_DIR: z.string().default(".uploads"),
+  // UPI QR payments. The QR pays this UPI address in rupees, so the dirham total is converted at this rate.
+  UPI_VPA: z.string().min(3).default("athleap@upi"),
+  UPI_MERCHANT_NAME: z.string().min(2).default("Athleap"),
+  UPI_AED_TO_INR: z.coerce.number().positive().default(22.7),
   // Printed on tax invoices. Athleap's own stock is invoiced under these details, and every invoice
   // names Athleap as the marketplace. Without a TRN in production, Athleap's documents are issued
   // as plain invoices with no VAT shown, so set PLATFORM_TRN before taking real orders.

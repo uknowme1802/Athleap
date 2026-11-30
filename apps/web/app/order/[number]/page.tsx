@@ -38,6 +38,8 @@ function OrderView({ number }: { number: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ask = useConfirm();
+  const online = order?.paymentMethod === "CARD" || order?.paymentMethod === "UPI";
+  const awaitingPayment = order?.status === "PENDING_PAYMENT";
 
   useEffect(() => {
     let live = true;
@@ -55,7 +57,7 @@ function OrderView({ number }: { number: string }) {
   }, [number]);
 
   const cancel = useCallback(async () => {
-    if (!(await ask({ title: "Cancel this order?", message: "You will not be charged. The items go back on the shelf.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
+    if (!(await ask({ title: "Cancel this order?", message: online && !awaitingPayment ? "We will refund the full amount to the payment method you used. The items go back on the shelf." : "You will not be charged. The items go back on the shelf.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
     setBusy(true);
     try {
       setOrder(await api().orders.cancel(number));
@@ -65,7 +67,7 @@ function OrderView({ number }: { number: string }) {
     } finally {
       setBusy(false);
     }
-  }, [number, ask]);
+  }, [number, ask, online, awaitingPayment]);
 
   if (missing)
     return (
@@ -79,7 +81,7 @@ function OrderView({ number }: { number: string }) {
   const placed = order.status !== "CANCELLED" && order.status !== "PENDING_PAYMENT";
   // The "thanks" welcome is for a fresh order; later visits just show where it is.
   const justPlaced = order.status === "PLACED";
-  const canCancel = order.paymentMethod === "CASH_ON_DELIVERY" && order.status === "PLACED" && order.parcels.every((p) => p.status === "PENDING");
+  const canCancel = awaitingPayment || (order.status === "PLACED" && order.parcels.every((p) => p.status === "PENDING"));
   const a = order.address;
   return (
     <div className="container section narrow">
@@ -87,10 +89,16 @@ function OrderView({ number }: { number: string }) {
         {placed && <div className="check-circle">✓</div>}
         <h1>{justPlaced ? "Thanks, your order is placed" : (STATUS_TEXT[order.status] ?? order.status)}</h1>
         <p className="muted">
-          Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : "Online payment"} · {STATUS_TEXT[order.status] ?? order.status}
+          Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : `${awaitingPayment ? "Pay by" : "Paid by"} ${order.paymentMethod === "UPI" ? "UPI" : "card"}`} · {STATUS_TEXT[order.status] ?? order.status}
         </p>
       </div>
       {error && <div className="error">{error}</div>}
+      {awaitingPayment && (
+        <div className="notice" style={{ marginBottom: 16 }}>
+          This order is waiting for payment. We hold the items for a short while.{" "}
+          <Link href={`/pay/${order.number}`}><strong>Pay now</strong></Link>
+        </div>
+      )}
       {order.underReview && (
         <div className="notice" style={{ marginBottom: 16 }}>
           We are doing a quick check on this order before we prepare it. This usually takes a few hours, and we will message you when it moves on. You can cancel it any time before it ships.

@@ -1,7 +1,7 @@
 // Shapes of what the Athleap API sends and accepts. Prices are integer fils (100 fils = AED 1).
 
 export type Gender = "MEN" | "WOMEN" | "KIDS" | "UNISEX";
-export type PaymentMethod = "CARD" | "APPLE_PAY" | "GOOGLE_PAY" | "PAY_LATER" | "CASH_ON_DELIVERY";
+export type PaymentMethod = "CARD" | "UPI" | "PAY_LATER" | "CASH_ON_DELIVERY";
 export type OfferStatus = "PENDING_REVIEW" | "ACTIVE" | "PAUSED" | "REJECTED";
 export type SellerStatus = "PENDING" | "APPROVED" | "SUSPENDED" | "REJECTED";
 
@@ -468,6 +468,34 @@ export interface CodRemittance {
 }
 
 /** What a customer sees of their parcels' journeys. */
+/** Which ways to pay online are switched on. `sandbox` means the payment provider is a stand-in. */
+export interface PaymentOptions {
+  card: boolean;
+  upi: boolean;
+  sandbox: boolean;
+  aedToInr: number;
+}
+
+export interface PaymentSession {
+  orderNumber: string;
+  method: "CARD" | "UPI";
+  status: "PENDING" | "PAID" | "EXPIRED";
+  amountFils: number;
+  expiresAt: string | null;
+  failureReason: string | null;
+  card: { brand: string; last4: string } | null;
+  upi: { uri: string; qrDataUrl: string; amountPaise: number; vpa: string; rate: number } | null;
+  sandbox: boolean;
+}
+
+export interface CardInput {
+  number: string;
+  expMonth: number;
+  expYear: number;
+  cvc: string;
+  name: string;
+}
+
 export interface OrderTracking {
   parcels: {
     seller: { slug: string; name: string; isLooma: boolean };

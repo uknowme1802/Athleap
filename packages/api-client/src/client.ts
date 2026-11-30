@@ -196,6 +196,14 @@ export function createApiClient(opts: ClientOptions) {
       get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
       cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
       tracking: (number: string) => getAuth<T.OrderTracking>(`/orders/${encodeURIComponent(number)}/tracking`),
+      payment: (number: string) => getAuth<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment`),
+      payWithCard: (number: string, card: T.CardInput) => post<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment/card`, card),
+      /** Only with the demo payment provider. */
+      simulatePayment: (number: string, outcome: "PAID" | "FAILED") => post<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment/simulate`, { outcome }),
+    },
+
+    payments: {
+      options: () => get<T.PaymentOptions>("/payments/options"),
     },
 
     returns: {

@@ -9,11 +9,13 @@ import {
 } from "@nestjs/common";
 import { OrderStatus, PaymentMethod, Prisma } from "@prisma/client";
 import { randomInt } from "node:crypto";
-import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, orderTotals, returnDeadline } from "@looma/shared";
+import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, isOnlineMethod, orderTotals, returnDeadline } from "@looma/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 import { NotificationsService } from "../notifications/notifications.service";
 import { CheckoutBlocked, FraudService } from "../fraud/fraud.service";
+import { PaymentGateway } from "../payments/payment.gateway";
+import { RefundService } from "../payments/refund.service";
 import { RESERVATION_MINUTES } from "./orders.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -108,6 +110,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly search: SearchIndexer,
     private readonly notifications: NotificationsService,
     private readonly fraud: FraudService,
+    private readonly gateway: PaymentGateway,
+    private readonly refunds: RefundService,
   ) {}
 
   /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
@@ -142,6 +146,9 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
    */
   async checkout(userId: string, input: { addressId: string; paymentMethod: PaymentMethod }) {
     if (input.paymentMethod === "PAY_LATER") throw new BadRequestException("Pay later is not available yet");
+    if (isOnlineMethod(input.paymentMethod) && !this.gateway.isAvailable()) {
+      throw new BadRequestException("Online payment is not available right now. Please choose cash on delivery.");
+    }
     await this.expireReservations(); // free stock held by abandoned checkouts first
     for (let attempt = 0; ; attempt++) {
       try {
@@ -192,9 +199,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Customer cancellation. Allowed while waiting for payment, and for cash on delivery orders
-   * before any seller has started on them. Paid online orders need a refund, which arrives with
-   * payments, so they are refused for now.
+   * Customer cancellation. Allowed while waiting for payment, and for placed orders before any
+   * seller has started on them. An order that was paid online is refunded in full.
    */
   async cancel(userId: string, number: string) {
     const order = await this.db.order.findFirst({ where: { number, userId }, select: { id: true } });
@@ -202,7 +208,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
     const done = await this.db.$transaction(async (tx) => {
       if (await this.releaseOrder(tx, order.id, "RELEASED", "Cancelled by customer")) return true;
-      return this.cancelPlacedCod(tx, order.id);
+      return this.cancelPlaced(tx, order.id);
     });
     if (!done) throw new ConflictException("This order can no longer be cancelled here. Please contact support.");
     await this.touchSearch(order.id);
@@ -440,13 +446,12 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
-  /** A placed cash on delivery order no seller has touched yet: cancel it and restock. */
-  private async cancelPlacedCod(tx: Tx, orderId: string): Promise<boolean> {
+  /** A placed order no seller has touched yet: cancel it, restock, and refund it if it was paid online. */
+  private async cancelPlaced(tx: Tx, orderId: string): Promise<boolean> {
     const flipped = await tx.order.updateMany({
       where: {
         id: orderId,
         status: "PLACED",
-        paymentMethod: "CASH_ON_DELIVERY",
         subOrders: { every: { status: "PENDING" } },
       },
       data: { status: "CANCELLED" },
@@ -463,8 +468,10 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     }
     await tx.subOrder.updateMany({ where: { orderId }, data: { status: "CANCELLED" } });
     await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED", note: "Cancelled by customer" } });
-    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, number: true } });
-    await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: false, reason: null }, `cancelled:${orderId}`);
+    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, number: true, payments: true } });
+    const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");
+    if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: "Cancelled by customer", idempotencyKey: `cancel-${orderId}` });
+    await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: false, reason: null, ...(paid ? { refundFils: paid.amountFils } : {}) }, `cancelled:${orderId}`);
     return true;
   }
 }
