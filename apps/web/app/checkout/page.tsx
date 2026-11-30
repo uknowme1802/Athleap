@@ -7,7 +7,7 @@ import { orderTotals } from "@looma/shared";
 import { ApiError, type Address } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { EMIRATES } from "@/lib/constants";
-import { aed } from "@/lib/format";
+import { aed, dirhams } from "@/lib/format";
 import { errorText, useStore } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
 
@@ -135,7 +135,7 @@ function Checkout() {
             <legend>2. Payment</legend>
             <label className="offer on">
               <input type="radio" checked readOnly />
-              <span className="grow"><strong>Cash on delivery</strong><span className="muted small"> {aed(t.codFeeFils)} fee · orders up to AED 1,000</span></span>
+              <span className="grow"><strong>Cash on delivery</strong><span className="muted small"> {aed(t.codFeeFils)} fee · orders up to {dirhams(1000)}</span></span>
             </label>
             <label className="offer" style={{ opacity: 0.6 }}>
               <input type="radio" disabled />

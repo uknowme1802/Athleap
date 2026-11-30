@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AdminSeller, SellerStatus } from "@looma/api-client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, dateTime, useLoad } from "../ui";
@@ -41,6 +42,7 @@ export default function AdminSellers() {
 }
 
 function Row({ seller: s, onDone }: { seller: AdminSeller; onDone: () => void }) {
+  const ask = useConfirm();
   const [pct, setPct] = useState(String(s.commissionBps / 100));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -77,7 +79,7 @@ function Row({ seller: s, onDone }: { seller: AdminSeller; onDone: () => void })
       <td>
         {canApprove && <button className="link-btn" disabled={busy} onClick={() => set("APPROVED")}>{s.status === "SUSPENDED" ? "Reactivate" : "Approve"}</button>}{" "}
         {s.status === "PENDING" && <button className="link-btn" disabled={busy} onClick={() => set("REJECTED")}>Reject</button>}
-        {s.status === "APPROVED" && <button className="link-btn" disabled={busy} onClick={() => confirm(`Suspend ${s.businessName}? Their listings stop selling.`) && set("SUSPENDED")}>Suspend</button>}
+        {s.status === "APPROVED" && <button className="link-btn" disabled={busy} onClick={async () => { if (await ask({ title: `Suspend ${s.businessName}?`, message: "Their listings stop selling until you reactivate them.", confirmLabel: "Suspend", danger: true })) set("SUSPENDED"); }}>Suspend</button>}
       </td>
     </tr>
   );

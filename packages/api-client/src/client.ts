@@ -195,6 +195,7 @@ export function createApiClient(opts: ClientOptions) {
       list: (page = 1, limit = 10) => getAuth<T.Page<T.OrderSummary>>("/orders", { page, limit }),
       get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
       cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
+      tracking: (number: string) => getAuth<T.OrderTracking>(`/orders/${encodeURIComponent(number)}/tracking`),
     },
 
     returns: {
@@ -279,6 +280,20 @@ export function createApiClient(opts: ClientOptions) {
       blocklist: () => getAuth<T.BlockListEntry[]>("/admin/fraud/blocklist"),
       block: (input: T.BlockListInput) => post<T.BlockListEntry>("/admin/fraud/blocklist", input),
       unblock: (id: string) => del<{ ok: boolean }>(`/admin/fraud/blocklist/${encodeURIComponent(id)}`),
+      courierQuote: (number: string, parcelId: string) =>
+        getAuth<{ courier: string; rates: T.CourierRate[] }>(`/admin/orders/${encodeURIComponent(number)}/parcels/${encodeURIComponent(parcelId)}/courier-quote`),
+      bookCourier: (number: string, parcelId: string, service: "STANDARD" | "EXPRESS") =>
+        post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/parcels/${encodeURIComponent(parcelId)}/book-courier`, { service }),
+      shipments: (q?: { status?: T.ShipmentStatus; attention?: boolean; q?: string; page?: number; limit?: number }) =>
+        getAuth<T.Page<T.ShipmentSummary>>("/admin/shipments", { ...q, attention: q?.attention ? "1" : undefined } as Query),
+      shipment: (id: string) => getAuth<T.ShipmentDetail>(`/admin/shipments/${encodeURIComponent(id)}`),
+      shipmentLabel: (id: string) => requestBlob(`/admin/shipments/${encodeURIComponent(id)}/label`),
+      simulateShipment: (id: string, status: Exclude<T.ShipmentStatus, "BOOKED" | "CANCELLED">) =>
+        post<T.ShipmentDetail>(`/admin/shipments/${encodeURIComponent(id)}/simulate`, { status }),
+      codOverview: () => getAuth<{ couriers: T.CodCourier[] }>("/admin/courier/cod"),
+      recordCash: (input: { shipmentIds: string[]; receivedFils: number; reference?: string; note?: string }) =>
+        post<T.CodRemittance>("/admin/courier/remittances", input),
+      cashHistory: (q?: { page?: number; limit?: number }) => getAuth<T.Page<T.CodRemittance>>("/admin/courier/remittances", q as Query),
       cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
     },
 

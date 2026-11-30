@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError, type BulkResult, type CatalogVariant, type MyPayouts, type Page, type PayoutDetail, type SellerAccount, type SellerOffer } from "@looma/api-client";
 import { api } from "@/lib/api";
-import { aedExact } from "@/lib/format";
+import { aedExact, Dirham } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
 
@@ -220,7 +220,7 @@ function Overview({ seller, reload }: { seller: SellerAccount; reload: () => voi
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="stat">
       <span className="muted small">{label}</span>
@@ -340,7 +340,7 @@ function Listings() {
       {error && <div className="error">{error}</div>}
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Price (AED)</th><th>Stock</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Product</th><th>SKU</th><th>Size</th><th>Price (<Dirham />)</th><th>Stock</th><th>Status</th><th /></tr></thead>
           <tbody>
             {data?.items.map((o) => <ListingRow key={o.id} offer={o} onChange={replace} />)}
             {data && data.items.length === 0 && <tr><td colSpan={7} className="muted">No listings yet. Add one or upload a CSV.</td></tr>}
@@ -474,8 +474,8 @@ function AddListing({ onAdded }: { onAdded: () => void }) {
       {picked && (
         <form className="panel form-grid" onSubmit={submit}>
           <h3 className="span2">2. Your price and stock for {picked.product.title} ({picked.colour}, size {picked.size})</h3>
-          <label>Price (AED, including VAT)<input name="price" type="number" min={1} step="0.01" required /></label>
-          <label>Original price (AED, if on sale)<input name="was" type="number" min={1} step="0.01" /></label>
+          <label>Price (<Dirham />, including VAT)<input name="price" type="number" min={1} step="0.01" required /></label>
+          <label>Original price (<Dirham />, if on sale)<input name="was" type="number" min={1} step="0.01" /></label>
           <label>Units in stock<input name="stock" type="number" min={0} step={1} required /></label>
           <label className="check"><input name="express" type="checkbox" /> <span>I can deliver next day (express)</span></label>
           <p className="muted small span2">New listings are checked by the Athleap team for authenticity before they go live.</p>

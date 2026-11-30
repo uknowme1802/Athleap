@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import type { Category } from "@looma/api-client";
+import { dirhams } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useStore } from "@/lib/store";
 
@@ -36,7 +37,7 @@ export default function Header({ categories }: { categories: Category[] }) {
   return (
     <header className="header">
       <div className="topbar">
-        <span>Free delivery on orders over AED 150</span>
+        <span>Free delivery on orders over {dirhams(150)}</span>
         <span className="hide-sm">Cash on delivery available</span>
         <span className="hide-sm">14-day returns</span>
       </div>

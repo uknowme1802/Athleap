@@ -196,6 +196,7 @@ describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
       brandRequests: expect.any(Number),
       returns: expect.any(Number),
       heldOrders: expect.any(Number),
+      courierAttention: expect.any(Number),
     });
     expect(res.body.orders.PLACED).toBeGreaterThanOrEqual(1);
     expect(res.body.ordersToday).toBeGreaterThanOrEqual(1);

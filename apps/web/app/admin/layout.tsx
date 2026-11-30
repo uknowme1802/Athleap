@@ -8,6 +8,7 @@ import RequireSignIn from "@/components/RequireSignIn";
 const LINKS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/courier", label: "Courier" },
   { href: "/admin/returns", label: "Returns" },
   { href: "/admin/fraud", label: "Fraud" },
   { href: "/admin/sellers", label: "Sellers" },

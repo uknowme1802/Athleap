@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PayoutDetail } from "@looma/api-client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
-import { aedExact as aed } from "@/lib/format";
+import { aedExact as aed, aedExactText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { StatusTag, dateTime, useLoad } from "../../ui";
 
@@ -20,6 +22,7 @@ export default function AdminPayoutPage({ params }: { params: Promise<{ id: stri
 }
 
 function PayoutView({ p, onChange }: { p: PayoutDetail; onChange: () => void }) {
+  const ask = useConfirm();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -38,7 +41,7 @@ function PayoutView({ p, onChange }: { p: PayoutDetail; onChange: () => void }) 
     }
   }
 
-  const row = (label: string, value: string, strong = false) => (
+  const row = (label: string, value: ReactNode, strong = false) => (
     <tr>
       <td>{label}</td>
       <td style={{ textAlign: "right", fontWeight: strong ? 700 : 400 }}>{value}</td>
@@ -62,9 +65,9 @@ function PayoutView({ p, onChange }: { p: PayoutDetail; onChange: () => void }) 
           <table className="table">
             <tbody>
               {row(`Sales (${p.parcelCount} parcels)`, aed(p.grossFils))}
-              {row("Athleap commission", `− ${aed(p.commissionFils)}`)}
-              {row(`Refunds for returns (${p.returnCount})`, `− ${aed(p.refundsFils)}`)}
-              {row("Commission given back on refunds", `+ ${aed(p.commissionBackFils)}`)}
+              {row("Athleap commission", <>− {aed(p.commissionFils)}</>)}
+              {row(`Refunds for returns (${p.returnCount})`, <>− {aed(p.refundsFils)}</>)}
+              {row("Commission given back on refunds", <>+ {aed(p.commissionBackFils)}</>)}
               {row("To pay the seller", aed(p.netFils), true)}
             </tbody>
           </table>
@@ -89,10 +92,10 @@ function PayoutView({ p, onChange }: { p: PayoutDetail; onChange: () => void }) 
             <button
               className="btn btn-ghost"
               disabled={busy}
-              onClick={() =>
-                confirm("Discard this draft? Its parcels and refunds will go on the next statement.") &&
-                run(() => api().admin.discardPayout(p.id), () => router.push("/admin/payouts"))
-              }
+              onClick={async () => {
+                if (await ask({ title: "Discard this draft?", message: "Its parcels and refunds will go on the next statement.", confirmLabel: "Discard draft", danger: true }))
+                  run(() => api().admin.discardPayout(p.id), () => router.push("/admin/payouts"));
+              }}
             >
               Discard draft
             </button>
@@ -111,10 +114,10 @@ function PayoutView({ p, onChange }: { p: PayoutDetail; onChange: () => void }) 
             <button
               className="btn btn-primary"
               disabled={busy}
-              onClick={() =>
-                confirm(`Record ${aed(p.netFils)} as paid to ${p.seller.businessName}?`) &&
-                run(() => api().admin.payPayout(p.id, reference.trim() || undefined))
-              }
+              onClick={async () => {
+                if (await ask({ title: "Record this payout as paid?", message: `${aedExactText(p.netFils)} to ${p.seller.businessName}. Only do this after the bank transfer has gone out.`, confirmLabel: "Mark as paid" }))
+                  run(() => api().admin.payPayout(p.id, reference.trim() || undefined));
+              }}
             >
               Mark as paid
             </button>

@@ -8,6 +8,8 @@ const baseUrl =
     ? (process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API)
     : (process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API);
 
+import { cachedFetch } from "./server-cache";
+
 const KEY = "looma.session.v1";
 
 /** Sign-in tokens live in this browser's localStorage. */
@@ -46,4 +48,4 @@ export function api(): ApiClient {
 }
 
 /** For server components: public catalog calls only, no session. */
-export const serverApi = createApiClient({ baseUrl });
+export const serverApi = createApiClient({ baseUrl, fetch: cachedFetch() });

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { use, useState } from "react";
-import type { AdminOrder, ParcelUpdate } from "@looma/api-client";
+import type { AdminOrder, CourierRate, ParcelUpdate, Shipment, ShipmentStatus } from "@looma/api-client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { StatusTag, dateTime, humanise, useLoad } from "../../ui";
+import { openShipmentLabel } from "@/lib/invoices";
 
 /** What the next button on a parcel says, and the status it moves the parcel to. */
 const NEXT_STEP: Record<string, { to: ParcelUpdate["status"]; label: string } | undefined> = {
@@ -25,6 +28,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ number: s
 }
 
 function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => void }) {
+  const ask = useConfirm();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
@@ -67,7 +71,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
             <button
               className="btn btn-ghost"
               disabled={busy}
-              onClick={() => confirm(`Cancel order ${order.number} and put the items back in stock?`) && run(() => api().admin.cancelOrder(order.number, reason || undefined))}
+              onClick={async () => { if (await ask({ title: `Cancel order ${order.number}?`, message: "The items go back in stock and the customer is told.", confirmLabel: "Cancel order", cancelLabel: "Keep order", danger: true })) run(() => api().admin.cancelOrder(order.number, reason || undefined)); }}
             >
               Cancel order
             </button>
@@ -93,14 +97,14 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
             <button
               className="btn btn-ghost"
               disabled={busy}
-              onClick={() => confirm(`Reject order ${order.number}? It will be cancelled and the items put back in stock.`) && run(() => api().admin.decideRisk(order.number, "reject", reason || undefined))}
+              onClick={async () => { if (await ask({ title: `Reject order ${order.number}?`, message: "It will be cancelled and the items put back in stock.", confirmLabel: "Reject and cancel", danger: true })) run(() => api().admin.decideRisk(order.number, "reject", reason || undefined)); }}
             >
               Reject and cancel
             </button>
             <button
               className="btn btn-ghost"
               disabled={busy}
-              onClick={() => confirm(`Add ${order.customer.phone} to the block list?`) && run(() => api().admin.block({ kind: "PHONE", phone: order.customer.phone, reason: `Order ${order.number}` }))}
+              onClick={async () => { if (await ask({ title: "Block this phone number?", message: `${order.customer.phone} will not be able to place orders.`, confirmLabel: "Block", danger: true })) run(() => api().admin.block({ kind: "PHONE", phone: order.customer.phone, reason: `Order ${order.number}` })); }}
             >
               Block this phone
             </button>
@@ -140,7 +144,10 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
       <h3>Parcels</h3>
       {order.parcels.map((p) => (
         <Parcel key={p.id} parcel={p} orderOpen={["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED"].includes(order.status)} busy={busy}
-          onMove={(update) => run(() => api().admin.updateParcel(order.number, p.id, update))} />
+          onMove={(update) => run(() => api().admin.updateParcel(order.number, p.id, update))}
+          onBook={(service) => run(() => api().admin.bookCourier(order.number, p.id, service))}
+          onSimulate={(status) => run(() => api().admin.simulateShipment(p.shipment!.id, status))}
+          onError={setMsg} />
       ))}
 
       <h3 style={{ marginTop: 20 }}>History</h3>
@@ -158,11 +165,17 @@ function Parcel({
   orderOpen,
   busy,
   onMove,
+  onBook,
+  onSimulate,
+  onError,
 }: {
   parcel: AdminOrder["parcels"][number];
   orderOpen: boolean;
   busy: boolean;
   onMove: (u: ParcelUpdate) => void;
+  onBook: (service: "STANDARD" | "EXPRESS") => void;
+  onSimulate: (status: Exclude<ShipmentStatus, "BOOKED" | "CANCELLED">) => void;
+  onError: (message: string | null) => void;
 }) {
   const [carrier, setCarrier] = useState("");
   const [tracking, setTracking] = useState("");
@@ -188,6 +201,8 @@ function Parcel({
         <p className="small">Shipped with {p.carrier}{p.trackingNumber ? ` · tracking ${p.trackingNumber}` : ""}{p.shippedAt ? ` · ${dateTime(p.shippedAt)}` : ""}</p>
       )}
       {p.deliveredAt && <p className="small">Delivered {dateTime(p.deliveredAt)}</p>}
+      {p.shipment && <ShipmentBox shipment={p.shipment} busy={busy} onSimulate={onSimulate} onError={onError} />}
+      {orderOpen && p.status === "PACKED" && !p.shipment && <CourierBooking parcelId={p.id} busy={busy} onBook={onBook} />}
       {next && (
         <div className="row-between wrap" style={{ gap: 8 }}>
           {shipping ? (
@@ -206,6 +221,74 @@ function Parcel({
             {next.label}
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+const FINAL: ShipmentStatus[] = ["DELIVERED", "RETURNED", "CANCELLED"];
+/** What the demo courier can be told, given where the parcel is. */
+const SIMULATE: Record<string, { to: Exclude<ShipmentStatus, "BOOKED" | "CANCELLED">; label: string }[]> = {
+  BOOKED: [{ to: "PICKED_UP", label: "Picked up" }],
+  PICKED_UP: [{ to: "IN_TRANSIT", label: "In transit" }],
+  IN_TRANSIT: [{ to: "OUT_FOR_DELIVERY", label: "Out for delivery" }],
+  OUT_FOR_DELIVERY: [{ to: "DELIVERED", label: "Delivered" }, { to: "FAILED_ATTEMPT", label: "Failed attempt" }],
+  FAILED_ATTEMPT: [{ to: "OUT_FOR_DELIVERY", label: "Try again" }, { to: "RETURNING", label: "Send back" }],
+  RETURNING: [{ to: "RETURNED", label: "Back at seller" }],
+};
+
+function ShipmentBox({ shipment: s, busy, onSimulate, onError }: { shipment: Shipment; busy: boolean; onSimulate: (s: Exclude<ShipmentStatus, "BOOKED" | "CANCELLED">) => void; onError: (m: string | null) => void }) {
+  return (
+    <div className="panel" style={{ background: "var(--panel)" }}>
+      <div className="row-between wrap">
+        <strong>{s.courierName} · {humanise(s.service)}</strong>
+        <StatusTag status={s.status} />
+      </div>
+      <p className="small">
+        Tracking <strong>{s.trackingNumber}</strong>
+        {s.etaDays ? ` · about ${s.etaDays} day${s.etaDays === 1 ? "" : "s"}` : ""} · courier charge {aed(s.feeFils)}
+        {s.codAmountFils > 0 ? <> · collects <strong>{aed(s.codAmountFils)}</strong> cash{s.cashHandedOver ? " (handed over)" : ""}</> : " · prepaid"}
+        {s.attempts > 0 ? ` · ${s.attempts} failed attempt${s.attempts === 1 ? "" : "s"}` : ""}
+      </p>
+      <ul className="ticks">
+        {s.events.map((e, i) => (
+          <li key={i}><strong>{humanise(e.status)}</strong> · {dateTime(e.at)}{[e.location, e.note].filter(Boolean).length ? <span className="muted"> — {[e.location, e.note].filter(Boolean).join(", ")}</span> : null}</li>
+        ))}
+      </ul>
+      <div className="row-between wrap" style={{ gap: 8, justifyContent: "flex-start" }}>
+        <button className="btn btn-ghost" onClick={() => openShipmentLabel(s.id).catch((e) => onError(errorText(e)))}>Print label</button>
+        {s.canSimulate && !FINAL.includes(s.status) && (
+          <>
+            <span className="muted small">Demo courier:</span>
+            {(SIMULATE[s.status] ?? []).map((a) => (
+              <button key={a.to} className="btn btn-ghost" disabled={busy} onClick={() => onSimulate(a.to)}>{a.label}</button>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CourierBooking({ parcelId, busy, onBook }: { parcelId: string; busy: boolean; onBook: (s: "STANDARD" | "EXPRESS") => void }) {
+  const number = useParams<{ number: string }>().number;
+  const { data, error } = useLoad(() => api().admin.courierQuote(number, parcelId), [number, parcelId]);
+  const [service, setService] = useState<CourierRate["service"]>("STANDARD");
+  return (
+    <div className="panel" style={{ background: "var(--panel)" }}>
+      <strong>Book a courier{data ? ` · ${data.courier}` : ""}</strong>
+      {error && <div className="error">{error}</div>}
+      {data && (
+        <>
+          {data.rates.map((r) => (
+            <label key={r.service} className="check">
+              <input type="radio" name={`svc-${parcelId}`} checked={service === r.service} onChange={() => setService(r.service)} />
+              {humanise(r.service)} · {r.etaDays === 1 ? "next day" : `about ${r.etaDays} days`} · courier charge {aed(r.feeFils)}
+            </label>
+          ))}
+          <div><button className="btn btn-primary" disabled={busy} onClick={() => onBook(service)}>Book and mark shipped</button></div>
+          <p className="muted small">Booking marks the parcel as shipped and issues its tax invoice. Or ship it with another carrier below.</p>
+        </>
       )}
     </div>
   );

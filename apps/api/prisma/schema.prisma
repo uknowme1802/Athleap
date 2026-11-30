@@ -69,6 +69,18 @@ enum BlockKind {
   ADDRESS
 }
 
+enum ShipmentStatus {
+  BOOKED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  FAILED_ATTEMPT
+  DELIVERED
+  RETURNING
+  RETURNED
+  CANCELLED
+}
+
 enum SubOrderStatus {
   PENDING
   ACCEPTED
@@ -459,8 +471,9 @@ model SubOrder {
   order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
   seller  Seller      @relation(fields: [sellerId], references: [id])
   payout  Payout?     @relation(fields: [payoutId], references: [id])
-  items   OrderItem[]
-  returns Return[]
+  items    OrderItem[]
+  returns  Return[]
+  shipment Shipment?
 
   @@unique([orderId, sellerId])
   @@index([sellerId, status])
@@ -754,4 +767,73 @@ model BlockListEntry {
   createdAt   DateTime  @default(now())
 
   @@unique([kind, value])
+}
+
+/// A parcel booked with a courier. Created when staff book the pickup; the courier's updates move it along.
+model Shipment {
+  id               String         @id @default(cuid())
+  subOrderId       String         @unique
+  /// Which courier adapter booked it (e.g. "swift-demo") and its display name at the time.
+  courier          String
+  courierName      String
+  service          String // STANDARD or EXPRESS
+  trackingNumber   String         @unique
+  status           ShipmentStatus @default(BOOKED)
+  /// What the courier charges Athleap for this parcel.
+  feeFils          Int
+  /// Cash the courier must collect from the customer (0 when the order was paid online).
+  codAmountFils    Int            @default(0)
+  /// Cash the courier says it collected, set when it delivers.
+  codCollectedFils Int?
+  attempts         Int            @default(0)
+  etaDays          Int?
+  deliveredAt      DateTime?
+  /// Set once the courier has handed this parcel's cash over to Athleap.
+  remittanceId     String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  subOrder   SubOrder        @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  remittance CodRemittance?  @relation(fields: [remittanceId], references: [id])
+  events     ShipmentEvent[]
+
+  @@index([status])
+  @@index([courier, status])
+  @@index([remittanceId])
+}
+
+model ShipmentEvent {
+  id         String         @id @default(cuid())
+  shipmentId String
+  status     ShipmentStatus
+  note       String?
+  location   String?
+  /// The courier's own id for the update, so the same update arriving twice is stored once.
+  externalId String?
+  occurredAt DateTime
+  createdAt  DateTime       @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, externalId])
+  @@index([shipmentId, occurredAt])
+}
+
+/// A courier paying Athleap the cash it collected on delivery, for a batch of parcels.
+model CodRemittance {
+  id             String   @id @default(cuid())
+  courier        String
+  courierName    String
+  expectedFils   Int
+  receivedFils   Int
+  /// received - expected: negative means the courier paid less than it collected.
+  differenceFils Int
+  reference      String?
+  note           String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  shipments Shipment[]
+
+  @@index([courier, createdAt])
 }

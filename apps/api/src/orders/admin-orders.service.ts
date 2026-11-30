@@ -1,10 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { OrderStatus, Prisma, SubOrderStatus } from "@prisma/client";
 import { z } from "zod";
+import { closeShipmentOnDelivery } from "../courier/shipment-sync";
 import { labelled } from "../fraud/fraud.service";
 import { InvoicesService } from "../invoices/invoices.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { shipmentView } from "../courier/shipment.view";
 import { orderInclude, OrdersService, view } from "./orders.service";
 
 const page = {
@@ -69,13 +71,14 @@ export class AdminOrdersService {
   ) {}
 
   async stats() {
-    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, byStatus, revenue, today] = await Promise.all([
+    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, courierAttention, byStatus, revenue, today] = await Promise.all([
       this.db.seller.count({ where: { status: "PENDING" } }),
       this.db.offer.count({ where: { status: "PENDING_REVIEW" } }),
       this.db.brandAuthorisation.count({ where: { approvedAt: null } }),
       // Requests waiting for a decision, and checked returns waiting for a refund.
       this.db.return.count({ where: { status: { in: ["REQUESTED", "RECEIVED"] } } }),
       this.db.order.count({ where: { riskStatus: "REVIEW", status: "PLACED" } }),
+      this.db.shipment.count({ where: { status: { in: ["FAILED_ATTEMPT", "RETURNING", "RETURNED"] } } }),
       this.db.order.groupBy({ by: ["status"], _count: { _all: true } }),
       this.db.order.aggregate({
         where: { status: { in: ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED"] } },
@@ -87,7 +90,7 @@ export class AdminOrdersService {
     const orders: Record<string, number> = {};
     for (const r of byStatus) orders[r.status] = r._count._all;
     return {
-      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders },
+      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders, courierAttention },
       orders,
       ordersToday: today,
       salesFils: revenue._sum.totalFils ?? 0,
@@ -139,12 +142,18 @@ export class AdminOrdersService {
   }
 
   async get(number: string) {
-    return this.detail(await this.find(number));
+    const order = await this.find(number);
+    const shipments = await this.db.shipment.findMany({
+      where: { subOrderId: { in: order.subOrders.map((s) => s.id) } },
+      include: { events: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }] } },
+    });
+    return this.detail(order, shipments);
   }
 
   /** Moves one parcel to its next step. Seller dashboards will do this themselves later; until then Athleap staff do. */
   async setParcelStatus(
-    adminId: string,
+    adminId: string | null, // null when the courier reports the update
+
     number: string,
     parcelId: string,
     input: { status: SubOrderStatus; carrier?: string; trackingNumber?: string },
@@ -189,6 +198,7 @@ export class AdminOrdersService {
         );
       }
       if (input.status === "DELIVERED") {
+        await closeShipmentOnDelivery(tx, parcel.id, now);
         await this.notifications.toUser(tx, order.userId, { name: "ORDER_DELIVERED", orderNumber: order.number, seller: parcel.seller.businessName }, `delivered:${parcel.id}`);
       }
 
@@ -298,7 +308,7 @@ export class AdminOrdersService {
     return order;
   }
 
-  private detail(o: Awaited<ReturnType<AdminOrdersService["find"]>>) {
+  private detail(o: Awaited<ReturnType<AdminOrdersService["find"]>>, shipments: (Parameters<typeof shipmentView>[0] & { subOrderId: string })[] = []) {
     const v = view(o);
     return {
       ...v,
@@ -306,7 +316,10 @@ export class AdminOrdersService {
       risk: { status: o.riskStatus, reasons: labelled(o.riskReasons) },
       payments: o.payments.map((p) => ({ method: p.method, status: p.status, amountFils: p.amountFils })),
       // view() lists parcels in the same order as the rows, so the ids line up.
-      parcels: v.parcels.map((p, i) => ({ ...p, id: o.subOrders[i]!.id })),
+      parcels: v.parcels.map((p, i) => {
+        const sh = shipments.find((x) => x.subOrderId === o.subOrders[i]!.id);
+        return { ...p, id: o.subOrders[i]!.id, shipment: sh ? { ...shipmentView(sh), canSimulate: process.env.NODE_ENV !== "production" || process.env.ALLOW_FAKE_COURIER === "true" } : null };
+      }),
     };
   }
 }

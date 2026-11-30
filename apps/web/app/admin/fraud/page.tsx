@@ -3,13 +3,16 @@
 import { useState } from "react";
 import type { BlockListInput } from "@looma/api-client";
 import { FRAUD_LIMITS } from "@looma/shared";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
+import { dirhams } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { Tabs, dateTime, useLoad } from "../ui";
 
 const L = FRAUD_LIMITS;
 
 export default function AdminFraudPage() {
+  const ask = useConfirm();
   const { data, error, reload } = useLoad(() => api().admin.blocklist(), []);
   const [kind, setKind] = useState<"PHONE" | "ADDRESS">("PHONE");
   const [form, setForm] = useState({ phone: "", emirate: "Dubai", area: "", building: "", flat: "", reason: "" });
@@ -50,7 +53,7 @@ export default function AdminFraudPage() {
         <h3>What the checkout checks</h3>
         <ul className="ticks">
           <li><strong>Refused:</strong> a phone number or delivery flat on the block list; {L.ordersPerDayBlock} or more orders in 24 hours; {L.openCodBlock} or more undelivered cash on delivery orders.</li>
-          <li><strong>Held for review (placed, but nothing is prepared and sellers are not told):</strong> {L.ordersPerDayReview} or more orders in 24 hours; {L.openCodReview} or more undelivered cash on delivery orders; {L.cancelledCodReview} or more cancelled cash on delivery orders in 30 days; an account under {L.newAccountHours} hours old with a cash on delivery order over AED {L.newAccountCodFils / 100}; {L.sharedAddressReview} or more other accounts ordering to the same flat in a week.</li>
+          <li><strong>Held for review (placed, but nothing is prepared and sellers are not told):</strong> {L.ordersPerDayReview} or more orders in 24 hours; {L.openCodReview} or more undelivered cash on delivery orders; {L.cancelledCodReview} or more cancelled cash on delivery orders in 30 days; an account under {L.newAccountHours} hours old with a cash on delivery order over {dirhams(L.newAccountCodFils / 100)}; {L.sharedAddressReview} or more other accounts ordering to the same flat in a week.</li>
         </ul>
         <p className="muted small">Held orders appear under Orders (“Held for fraud check”) and on the overview. Approve to let them go ahead, or reject to cancel and restock.</p>
       </div>
@@ -89,7 +92,7 @@ export default function AdminFraudPage() {
                 <td className="small">{b.reason ?? <span className="muted">—</span>}</td>
                 <td className="small">{dateTime(b.createdAt)}</td>
                 <td>
-                  <button className="link-btn" disabled={busy} onClick={() => confirm("Remove this from the block list?") && void run(() => api().admin.unblock(b.id))}>
+                  <button className="link-btn" disabled={busy} onClick={async () => { if (await ask({ title: "Remove from the block list?", message: "This customer or address will be able to order again.", confirmLabel: "Remove", danger: true })) void run(() => api().admin.unblock(b.id)); }}>
                     Remove
                   </button>
                 </td>

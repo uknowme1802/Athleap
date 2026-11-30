@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ProductDetail, ProductSummary, PublicOffer } from "@looma/api-client";
 import { artFor, colorsFor } from "@/lib/art";
-import { aed, discountPct } from "@/lib/format";
+import { aed, dirhams, discountPct } from "@/lib/format";
 import { compareSizes } from "@/lib/sizes";
 import { errorText, useStore } from "@/lib/store";
 import ProductArt from "./ProductArt";
@@ -224,7 +224,7 @@ export default function ProductView({ product: p, related }: { product: ProductD
           )}
 
           <ul className="perks small">
-            <li>Free delivery on orders over AED 150</li>
+            <li>Free delivery on orders over {dirhams(150)}</li>
             <li>14-day free returns</li>
             <li>Cash on delivery available</li>
           </ul>

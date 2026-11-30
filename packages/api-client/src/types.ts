@@ -319,7 +319,7 @@ export type OrderStatus =
 export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
 export interface AdminStats {
-  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number };
+  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number; courierAttention: number };
   orders: Partial<Record<OrderStatus, number>>;
   ordersToday: number;
   salesFils: number;
@@ -388,11 +388,105 @@ export type BlockListInput =
   | { kind: "PHONE"; phone: string; reason?: string }
   | { kind: "ADDRESS"; emirate: string; area: string; building: string; flat: string; reason?: string };
 
+export type ShipmentStatus =
+  | "BOOKED" | "PICKED_UP" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "FAILED_ATTEMPT" | "DELIVERED" | "RETURNING" | "RETURNED" | "CANCELLED";
+
+export interface ShipmentEvent {
+  status: ShipmentStatus;
+  note: string | null;
+  location: string | null;
+  at: string;
+}
+
+/** A parcel booked with a courier, as staff see it. */
+export interface Shipment {
+  id: string;
+  courierName: string;
+  service: "STANDARD" | "EXPRESS";
+  trackingNumber: string;
+  status: ShipmentStatus;
+  feeFils: number;
+  codAmountFils: number;
+  codCollectedFils: number | null;
+  attempts: number;
+  etaDays: number | null;
+  deliveredAt: string | null;
+  cashHandedOver: boolean;
+  events: ShipmentEvent[];
+  /** The demo courier can be driven by hand. */
+  canSimulate: boolean;
+}
+
+export interface ShipmentDetail extends Shipment {
+  orderNumber: string;
+  parcelId: string;
+  seller: string;
+}
+
+export interface ShipmentSummary {
+  id: string;
+  trackingNumber: string;
+  courierName: string;
+  service: string;
+  status: ShipmentStatus;
+  attempts: number;
+  codAmountFils: number;
+  feeFils: number;
+  createdAt: string;
+  orderNumber: string;
+  seller: string;
+  customer: { name: string; emirate: string };
+}
+
+export interface CourierRate {
+  service: "STANDARD" | "EXPRESS";
+  feeFils: number;
+  etaDays: number;
+}
+
+export interface CodCourier {
+  courier: string;
+  courierName: string;
+  /** Collected from customers, not yet handed to Athleap. */
+  awaitingFils: number;
+  awaiting: { id: string; trackingNumber: string; orderNumber: string; collectedFils: number; deliveredAt: string | null }[];
+  /** Still with the courier, not yet collected. */
+  onRoadFils: number;
+  onRoadCount: number;
+}
+
+export interface CodRemittance {
+  id: string;
+  courierName: string;
+  parcels: number;
+  expectedFils: number;
+  receivedFils: number;
+  differenceFils: number;
+  reference: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+/** What a customer sees of their parcels' journeys. */
+export interface OrderTracking {
+  parcels: {
+    seller: { slug: string; name: string; isLooma: boolean };
+    status: string;
+    shipment: {
+      courierName: string;
+      trackingNumber: string;
+      status: ShipmentStatus;
+      etaDays: number | null;
+      events: ShipmentEvent[];
+    } | null;
+  }[];
+}
+
 export interface AdminOrder extends Omit<Order, "parcels"> {
   risk: { status: RiskStatus; reasons: { code: string; label: string }[] };
   customer: { name: string | null; phone: string; email: string | null };
   payments: { method: PaymentMethod; status: string; amountFils: number }[];
-  parcels: (Order["parcels"][number] & { id: string })[];
+  parcels: (Order["parcels"][number] & { id: string; shipment: Shipment | null })[];
 }
 
 export interface ParcelUpdate {

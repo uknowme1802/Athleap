@@ -23,3 +23,18 @@ export async function openInvoicePdf(id: string): Promise<void> {
     throw e;
   }
 }
+
+/** Opens a shipping label PDF in a new tab (same trick as invoices: fetch with the token, then show). */
+export async function openShipmentLabel(id: string): Promise<void> {
+  const tab = window.open("", "_blank");
+  try {
+    const blob = await api().admin.shipmentLabel(id);
+    const url = URL.createObjectURL(blob);
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}

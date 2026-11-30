@@ -2,6 +2,8 @@
 export type Message =
   | { name: "ORDER_PLACED"; orderNumber: string; totalFils: number; cod: boolean }
   | { name: "ORDER_SHIPPED"; orderNumber: string; seller: string; carrier: string | null; trackingNumber: string | null }
+  | { name: "ORDER_OUT_FOR_DELIVERY"; orderNumber: string; seller: string; cashFils: number | null }
+  | { name: "DELIVERY_FAILED"; orderNumber: string; seller: string; attempt: number; willRetry: boolean }
   | { name: "ORDER_DELIVERED"; orderNumber: string; seller: string }
   | { name: "ORDER_CANCELLED"; orderNumber: string; byStaff: boolean; reason: string | null }
   | { name: "RETURN_REQUESTED"; orderNumber: string }
@@ -44,6 +46,22 @@ export function render(m: Message, webUrl: string): Rendered {
         subject: `Your Athleap order ${m.orderNumber} has shipped`,
         short: `Athleap: items from ${m.seller} in order ${m.orderNumber} are on their way ${how}. ${order(m.orderNumber)}`.replace(/\s+\./, "."),
         long: email([`Items from ${m.seller} in order ${m.orderNumber} have shipped ${how}.`.replace(/\s+\./, "."), `Your tax invoice is ready to download: ${order(m.orderNumber)}`]),
+      };
+    }
+    case "ORDER_OUT_FOR_DELIVERY": {
+      const cash = m.cashFils ? ` Please have ${aed(m.cashFils)} in cash ready.` : "";
+      return {
+        subject: `Your Athleap order ${m.orderNumber} is out for delivery`,
+        short: `Athleap: items from ${m.seller} in order ${m.orderNumber} are out for delivery today.${cash} ${order(m.orderNumber)}`,
+        long: email([`Items from ${m.seller} in order ${m.orderNumber} are out for delivery today.${cash}`, `Track it here: ${order(m.orderNumber)}`]),
+      };
+    }
+    case "DELIVERY_FAILED": {
+      const next = m.willRetry ? "The courier will try again. Please keep your phone on." : "We could not reach you after several tries, so the parcel is going back to the seller.";
+      return {
+        subject: `We could not deliver your Athleap order ${m.orderNumber}`,
+        short: `Athleap: the courier could not deliver items from ${m.seller} in order ${m.orderNumber} (attempt ${m.attempt}). ${next}`,
+        long: email([`The courier could not deliver items from ${m.seller} in order ${m.orderNumber} (attempt ${m.attempt}).`, next, `Order details: ${order(m.orderNumber)}`]),
       };
     }
     case "ORDER_DELIVERED":

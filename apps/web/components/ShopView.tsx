@@ -135,7 +135,7 @@ export default function ShopView({
               ))}
             </div>
           </FilterGroup>
-          <FilterGroup title="Price (AED)">
+          <FilterGroup title="Price">
             <div className="price-row">
               <input type="number" min={0} placeholder="Min" defaultValue={f.min} onBlur={(e) => update("min", e.target.value)} />
               <span>–</span>

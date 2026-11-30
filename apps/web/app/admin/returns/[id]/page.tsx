@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import type { AdminReturn } from "@looma/api-client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
-import { aed } from "@/lib/format";
+import { aed, aedText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { RETURN_REASON_TEXT } from "@/components/ReturnPanel";
 import { StatusTag, dateTime, useLoad } from "../../ui";
@@ -163,6 +164,7 @@ function Inspection({ ret, busy, onSubmit }: { ret: AdminReturn; busy: boolean; 
 }
 
 function Refund({ ret, busy, onRefund }: { ret: AdminReturn; busy: boolean; onRefund: (amountFils: number | undefined, note?: string) => void }) {
+  const ask = useConfirm();
   const [note, setNote] = useState("");
   return (
     <div className="panel" style={{ marginTop: 16 }}>
@@ -176,7 +178,7 @@ function Refund({ ret, busy, onRefund }: { ret: AdminReturn; busy: boolean; onRe
         <button
           className="btn btn-primary"
           disabled={busy}
-          onClick={() => confirm(`Record a refund of ${aed(ret.dueFils)} to ${ret.customer.phone}?`) && onRefund(undefined, note.trim() || undefined)}
+          onClick={async () => { if (await ask({ title: "Record this refund?", message: `${aedText(ret.dueFils)} to ${ret.customer.phone}. Only do this after the money has been sent.`, confirmLabel: "Record refund" })) onRefund(undefined, note.trim() || undefined); }}
         >
           Record refund
         </button>

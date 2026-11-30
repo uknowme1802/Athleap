@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ApiError, type Order } from "@looma/api-client";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
 import InvoicePanel from "@/components/InvoicePanel";
 import ReturnPanel from "@/components/ReturnPanel";
+import TrackingPanel from "@/components/TrackingPanel";
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING_PAYMENT: "Waiting for payment",
@@ -35,6 +37,7 @@ function OrderView({ number }: { number: string }) {
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ask = useConfirm();
 
   useEffect(() => {
     let live = true;
@@ -52,7 +55,7 @@ function OrderView({ number }: { number: string }) {
   }, [number]);
 
   const cancel = useCallback(async () => {
-    if (!confirm("Cancel this order?")) return;
+    if (!(await ask({ title: "Cancel this order?", message: "You will not be charged. The items go back on the shelf.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
     setBusy(true);
     try {
       setOrder(await api().orders.cancel(number));
@@ -62,7 +65,7 @@ function OrderView({ number }: { number: string }) {
     } finally {
       setBusy(false);
     }
-  }, [number]);
+  }, [number, ask]);
 
   if (missing)
     return (
@@ -118,6 +121,7 @@ function OrderView({ number }: { number: string }) {
         <div className="row-between total"><span>Total</span><span>{aed(order.totalFils)}</span></div>
         <div className="muted small">Includes VAT of {aed(order.vatFils)}</div>
       </div>
+      <TrackingPanel order={order} />
       <InvoicePanel order={order} />
       <ReturnPanel order={order} onChanged={() => void api().orders.get(number).then(setOrder).catch(() => undefined)} />
       <div className="row-between wrap" style={{ marginTop: 16 }}>

@@ -77,7 +77,7 @@ export default function ProductArt({
   const light = isLight(a);
   return (
     <svg viewBox="0 0 260 230" className={className} role="img" aria-label={label ?? category}>
-      <rect width="260" height="230" fill={light ? "#e6dfcf" : "#f1ead9"} />
+      <rect width="260" height="230" fill={light ? "#ebebeb" : "#f6f6f6"} />
       <ellipse cx="130" cy="206" rx="92" ry="10" fill="#000" opacity=".07" />
       {shapes[category](a, b)}
     </svg>

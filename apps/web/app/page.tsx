@@ -12,12 +12,12 @@ export const dynamic = "force-dynamic";
 
 const catColors: Record<string, [string, string]> = {
   shoes: ["#111111", "#ffffff"],
-  jackets: ["#2b2926", "#e6dfcf"],
-  tshirts: ["#4a453c", "#efe8d8"],
-  hoodies: ["#111111", "#d8cfba"],
-  pants: ["#6b6350", "#e2dac8"],
-  shorts: ["#cdbf9f", "#111111"],
-  tracksuits: ["#2b2926", "#cdbf9f"],
+  jackets: ["#2b2b2b", "#e4e4e4"],
+  tshirts: ["#444444", "#ececec"],
+  hoodies: ["#111111", "#d4d4d4"],
+  pants: ["#777777", "#e0e0e0"],
+  shorts: ["#bdbdbd", "#111111"],
+  tracksuits: ["#2b2b2b", "#bdbdbd"],
 };
 
 const NONE = { total: 0, page: 1, limit: 10, items: [] as ProductSummary[] };
@@ -61,8 +61,8 @@ export default async function Home() {
         <div className="gender-tiles">
           {[
             { id: "men", label: "Men", c: "#111111" },
-            { id: "women", label: "Women", c: "#3a362f" },
-            { id: "kids", label: "Kids", c: "#6b6350" },
+            { id: "women", label: "Women", c: "#3a3a3a" },
+            { id: "kids", label: "Kids", c: "#777777" },
           ].map((g) => (
             <Link key={g.id} href={`/shop?gender=${g.id}`} className="gender-tile" style={{ background: g.c }}>
               <span>{g.label}</span>
@@ -78,7 +78,7 @@ export default async function Home() {
           <div className="cat-grid">
             {categories.data.map((c) => (
               <Link key={c.slug} href={`/shop?category=${c.slug}`} className="cat-tile">
-                <ProductArt category={artFor(c.slug)} colors={catColors[c.slug] ?? ["#4a453c", "#efe8d8"]} />
+                <ProductArt category={artFor(c.slug)} colors={catColors[c.slug] ?? ["#444444", "#ececec"]} />
                 <strong>{c.name}</strong>
                 <span className="muted">{CATEGORY_BLURB[c.slug] ?? `${c.productCount} products`}</span>
               </Link>

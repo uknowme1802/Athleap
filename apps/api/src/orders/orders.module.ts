@@ -13,6 +13,6 @@ import { OrdersService } from "./orders.service";
   controllers: [OrdersController, AdminOrdersController],
   providers: [OrdersService, AdminOrdersService],
   // Payments (phase 3) calls markPaid on this service.
-  exports: [OrdersService],
+  exports: [OrdersService, AdminOrdersService],
 })
 export class OrdersModule {}

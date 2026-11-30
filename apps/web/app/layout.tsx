@@ -5,6 +5,8 @@ import { StoreProvider } from "@/lib/store";
 import { serverApi } from "@/lib/api";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { ConfirmProvider } from "@/components/ConfirmDialog";
+import NavProgress from "@/components/NavProgress";
 
 export const metadata: Metadata = {
   title: "Athleap | Branded sportswear and sneakers in the UAE",
@@ -22,9 +24,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <AuthProvider>
           <StoreProvider>
-            <Header categories={categories} />
-            <main>{children}</main>
-            <Footer categories={categories} />
+            <ConfirmProvider>
+              <NavProgress />
+              <Header categories={categories} />
+              <main>{children}</main>
+              <Footer categories={categories} />
+            </ConfirmProvider>
           </StoreProvider>
         </AuthProvider>
       </body>
