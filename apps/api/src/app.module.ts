@@ -8,6 +8,7 @@ import { AuthModule } from "./auth/auth.module";
 import { CartModule } from "./cart/cart.module";
 import { WishlistModule } from "./wishlist/wishlist.module";
 import { AddressesModule } from "./addresses/addresses.module";
+import { FraudModule } from "./fraud/fraud.module";
 import { InvoicesModule } from "./invoices/invoices.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OrdersModule } from "./orders/orders.module";
@@ -31,6 +32,7 @@ import { UploadsModule } from "./uploads/uploads.module";
     WishlistModule,
     AddressesModule,
     NotificationsModule,
+    FraudModule,
     OrdersModule,
     InvoicesModule,
     ReturnsModule,

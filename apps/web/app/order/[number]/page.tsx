@@ -88,6 +88,11 @@ function OrderView({ number }: { number: string }) {
         </p>
       </div>
       {error && <div className="error">{error}</div>}
+      {order.underReview && (
+        <div className="notice" style={{ marginBottom: 16 }}>
+          We are doing a quick check on this order before we prepare it. This usually takes a few hours, and we will message you when it moves on. You can cancel it any time before it ships.
+        </div>
+      )}
       <div className="panel">
         <h3>Delivering to</h3>
         <p>{a.fullName}, {a.flat ? `${a.flat}, ` : ""}{a.building}, {a.area}, {a.emirate} · {a.phone}</p>

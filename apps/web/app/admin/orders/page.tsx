@@ -22,12 +22,13 @@ export default function AdminOrdersPage() {
 function Orders() {
   const initial = useSearchParams().get("status");
   const [status, setStatus] = useState<OrderStatus | "">(STATUSES.includes(initial as OrderStatus) ? (initial as OrderStatus) : "");
+  const [held, setHeld] = useState(useSearchParams().get("risk") === "REVIEW");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const { data, error } = useLoad(
-    () => api().admin.orders({ status: status || undefined, q: q || undefined, page, limit: LIMIT }),
-    [status, q, page],
+    () => api().admin.orders({ status: status || undefined, risk: held ? "REVIEW" : undefined, q: q || undefined, page, limit: LIMIT }),
+    [status, held, q, page],
   );
 
   return (
@@ -41,13 +42,17 @@ function Orders() {
           setQ(text.trim());
         }}
       >
-        <div className="form-grid" style={{ gridTemplateColumns: "minmax(180px, 1fr) minmax(220px, 2fr)", flex: 1 }}>
+        <div className="form-grid" style={{ gridTemplateColumns: "minmax(180px, 1fr) auto minmax(220px, 2fr)", flex: 1 }}>
           <label>
             Status
             <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value as OrderStatus | ""); }}>
               <option value="">All orders</option>
               {STATUSES.map((s) => <option key={s} value={s}>{humanise(s)}</option>)}
             </select>
+          </label>
+          <label className="check" style={{ alignSelf: "end", paddingBottom: 12 }}>
+            <input type="checkbox" checked={held} onChange={(e) => { setPage(1); setHeld(e.target.checked); }} />
+            Held for fraud check
           </label>
           <label>
             Order number, customer name or phone
@@ -74,7 +79,7 @@ function Orders() {
                 <td className="small">{o.sellers.join(", ")}</td>
                 <td className="small">{o.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : humanise(o.paymentMethod)}</td>
                 <td>{aed(o.totalFils)}</td>
-                <td><StatusTag status={o.status} /></td>
+                <td><StatusTag status={o.status} />{o.riskStatus === "REVIEW" && <> <span className="tag tag-sale">Held</span></>}</td>
               </tr>
             ))}
           </tbody>

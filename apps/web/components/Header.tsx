@@ -20,7 +20,7 @@ function SearchBox() {
         router.push(q.trim() ? `/shop?q=${encodeURIComponent(q.trim())}` : "/shop");
       }}
     >
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shoes, jackets, brands…" aria-label="Search" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" />
       <button type="submit" aria-label="Search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
       </button>
@@ -36,13 +36,20 @@ export default function Header({ categories }: { categories: Category[] }) {
   return (
     <header className="header">
       <div className="topbar">
-        <span>Free delivery across the UAE on orders over AED 150</span>
-        <span className="hide-sm">Cash on delivery available · 14-day returns</span>
-        <Link href="/sell">Sell on Athleap</Link>
+        <span>Free delivery on orders over AED 150</span>
+        <span className="hide-sm">Cash on delivery available</span>
+        <span className="hide-sm">14-day returns</span>
+      </div>
+      <div className="utilbar hide-sm">
+        <div className="container utilbar-inner">
+          <Link href="/brands">Brands</Link>
+          <Link href="/sell">Sell on Athleap</Link>
+          <Link href="/orders">Track order</Link>
+        </div>
       </div>
       <div className="header-main container">
         <Link href="/" className="logo" aria-label="Athleap home">
-          <span className="logo-mark">A</span>athleap
+          athleap
         </Link>
         <Suspense fallback={<div className="search" />}>
           <SearchBox />
@@ -89,19 +96,33 @@ export default function Header({ categories }: { categories: Category[] }) {
           </Link>
         </nav>
       </div>
-      <nav className="catnav">
-        <div className="container catnav-inner">
-          <Link href="/shop?gender=men">Men</Link>
-          <Link href="/shop?gender=women">Women</Link>
-          <Link href="/shop?gender=kids">Kids</Link>
-          <span className="sep" />
-          {categories.map((c) => (
-            <Link key={c.slug} href={`/shop?category=${c.slug}`}>{c.name}</Link>
+      <nav className="catnav" aria-label="Main">
+        <ul className="container catnav-inner">
+          {(["women", "men", "kids"] as const).map((g) => (
+            <li key={g} className="mega-item">
+              <Link href={`/shop?gender=${g}`}>{g}</Link>
+              <div className="mega">
+                <div className="container mega-inner">
+                  <div>
+                    <h5>Featured</h5>
+                    <Link href={`/shop?gender=${g}&sort=new`}>New arrivals</Link>
+                    <Link href={`/shop?gender=${g}&sale=1`}>Sale</Link>
+                    <Link href={`/shop?gender=${g}&express=1`}>Express delivery</Link>
+                  </div>
+                  <div className="mega-cats">
+                    <h5>Shop by category</h5>
+                    {categories.map((c) => (
+                      <Link key={c.slug} href={`/shop?gender=${g}&category=${c.slug}`}>{c.name}</Link>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </li>
           ))}
-          <span className="sep" />
-          <Link href="/brands">Brands</Link>
-          <Link href="/shop?sale=1" className="sale-link">Sale</Link>
-        </div>
+          <li><Link href="/shop?sort=new">New arrivals</Link></li>
+          <li><Link href="/brands">Brands</Link></li>
+          <li><Link href="/shop?sale=1" className="sale-link">Sale</Link></li>
+        </ul>
       </nav>
     </header>
   );

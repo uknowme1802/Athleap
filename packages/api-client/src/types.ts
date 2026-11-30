@@ -203,6 +203,8 @@ export interface Order {
   vatFils: number;
   createdAt: string;
   placedAt: string | null;
+  /** Held by the fraud rules while staff check it. */
+  underReview: boolean;
   paymentExpiresAt: string | null;
   address: { fullName: string; phone: string; emirate: string; area: string; building: string; flat: string | null };
   parcels: {
@@ -317,7 +319,7 @@ export type OrderStatus =
 export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
 export interface AdminStats {
-  pending: { sellers: number; listings: number; brandRequests: number; returns: number };
+  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number };
   orders: Partial<Record<OrderStatus, number>>;
   ordersToday: number;
   salesFils: number;
@@ -364,6 +366,7 @@ export interface AdminOrderSummary {
   number: string;
   status: OrderStatus;
   paymentMethod: PaymentMethod;
+  riskStatus: RiskStatus;
   totalFils: number;
   createdAt: string;
   customer: { name: string; phone: string; emirate: string };
@@ -371,7 +374,22 @@ export interface AdminOrderSummary {
   parcels: ParcelStatus[];
 }
 
+export type RiskStatus = "CLEAR" | "REVIEW" | "APPROVED" | "REJECTED";
+
+export interface BlockListEntry {
+  id: string;
+  kind: "PHONE" | "ADDRESS";
+  value: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+export type BlockListInput =
+  | { kind: "PHONE"; phone: string; reason?: string }
+  | { kind: "ADDRESS"; emirate: string; area: string; building: string; flat: string; reason?: string };
+
 export interface AdminOrder extends Omit<Order, "parcels"> {
+  risk: { status: RiskStatus; reasons: { code: string; label: string }[] };
   customer: { name: string | null; phone: string; email: string | null };
   payments: { method: PaymentMethod; status: string; amountFils: number }[];
   parcels: (Order["parcels"][number] & { id: string })[];

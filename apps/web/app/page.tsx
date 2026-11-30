@@ -36,17 +36,17 @@ export default async function Home() {
     <>
       <section className="hero">
         <div className="container hero-inner">
-          <div>
-            <span className="eyebrow">Winter drop · 2026</span>
-            <h1>Branded kicks and sportswear, delivered tomorrow.</h1>
-            <p>Shop shoes, jackets and clothing from top sportswear brands, sold by Athleap and trusted UAE sellers.</p>
+          <div className="hero-copy">
+            <span className="eyebrow">Winter drop 2026</span>
+            <h1>Run it. Wear it. Own it.</h1>
+            <p>Branded shoes, jackets and clothing from top sportswear brands, delivered across the UAE.</p>
             <div className="hero-cta">
-              <Link href="/shop?category=shoes" className="btn btn-primary">Shop shoes</Link>
-              <Link href="/shop?sale=1" className="btn btn-ghost">See the sale</Link>
+              <Link href="/shop?category=shoes" className="btn btn-light">Shop shoes</Link>
+              <Link href="/shop?sale=1" className="btn btn-outline-light">Shop sale</Link>
             </div>
           </div>
           <div className="hero-art">
-            <ProductArt category="shoes" colors={["#111111", "#fffcf5"]} />
+            <ProductArt category="shoes" colors={["#111111", "#ffffff"]} />
           </div>
         </div>
       </section>
@@ -66,7 +66,7 @@ export default async function Home() {
           ].map((g) => (
             <Link key={g.id} href={`/shop?gender=${g.id}`} className="gender-tile" style={{ background: g.c }}>
               <span>{g.label}</span>
-              <small>Shop now →</small>
+              <small>Shop now</small>
             </Link>
           ))}
         </div>
@@ -89,7 +89,7 @@ export default async function Home() {
 
       {brands.data.length > 0 && (
         <section className="container section">
-          <div className="section-head"><h2>Top brands</h2><Link href="/brands">All brands →</Link></div>
+          <div className="section-head"><h2>Top brands</h2><Link href="/brands">All brands</Link></div>
           <div className="brand-row">
             {brands.data.map((b) => (
               <Link key={b.slug} href={`/shop?brand=${b.slug}`} className="brand-chip" style={{ borderColor: brandColor(b.slug) }}>
@@ -126,7 +126,7 @@ function Rail({ title, href, items }: { title: string; href: string; items: Prod
   if (items.length === 0) return null;
   return (
     <section className="container section">
-      <div className="section-head"><h2>{title}</h2><Link href={href}>View all →</Link></div>
+      <div className="section-head"><h2>{title}</h2><Link href={href}>View all</Link></div>
       <div className="rail">
         {items.map((p) => <ProductCard key={p.slug} p={p} />)}
       </div>

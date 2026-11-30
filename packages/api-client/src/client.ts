@@ -243,7 +243,7 @@ export function createApiClient(opts: ClientOptions) {
         getAuth<T.Page<T.AdminBrandRequest>>("/admin/brand-requests", { ...q, pending: q?.pending === false ? "false" : "true" }),
       reviewBrandRequest: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
         post<{ id: string; status: string }>(`/admin/brand-requests/${encodeURIComponent(id)}/review`, { decision, note }),
-      orders: (q?: { status?: T.OrderStatus; q?: string; page?: number; limit?: number }) =>
+      orders: (q?: { status?: T.OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page?: number; limit?: number }) =>
         getAuth<T.Page<T.AdminOrderSummary>>("/admin/orders", q as Query),
       order: (number: string) => getAuth<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}`),
       updateParcel: (number: string, parcelId: string, update: T.ParcelUpdate) =>
@@ -274,6 +274,11 @@ export function createApiClient(opts: ClientOptions) {
       discardPayout: (id: string) => post<{ id: string; discarded: boolean }>(`/admin/payouts/${encodeURIComponent(id)}/discard`),
       /** The bank transfer file, as CSV text. */
       payoutsCsv: (status: "APPROVED" | "PAID" = "APPROVED") => requestText(`/admin/payouts/export${toQueryString({ status })}`),
+      decideRisk: (number: string, decision: "approve" | "reject", note?: string) =>
+        post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/risk`, { decision, note }),
+      blocklist: () => getAuth<T.BlockListEntry[]>("/admin/fraud/blocklist"),
+      block: (input: T.BlockListInput) => post<T.BlockListEntry>("/admin/fraud/blocklist", input),
+      unblock: (id: string) => del<{ ok: boolean }>(`/admin/fraud/blocklist/${encodeURIComponent(id)}`),
       cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
     },
 

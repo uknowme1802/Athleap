@@ -76,6 +76,40 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
       </div>
       {msg && <div className="error">{msg}</div>}
 
+      {order.risk.status === "REVIEW" && (
+        <div className="panel" style={{ marginTop: 12, borderColor: "var(--sale)" }}>
+          <h3>Held for a fraud check</h3>
+          <ul className="ticks">{order.risk.reasons.map((r) => <li key={r.code}>{r.label}</li>)}</ul>
+          <p className="muted small">Nothing can be prepared and the sellers have not been told. Check the customer, then decide.</p>
+          <div className="row-between wrap" style={{ gap: 8, justifyContent: "flex-start" }}>
+            <input
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Note (optional)"
+              aria-label="Decision note"
+              style={{ padding: "10px 12px", border: "1.5px solid var(--line)" }}
+            />
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => api().admin.decideRisk(order.number, "approve", reason || undefined))}>Approve order</button>
+            <button
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => confirm(`Reject order ${order.number}? It will be cancelled and the items put back in stock.`) && run(() => api().admin.decideRisk(order.number, "reject", reason || undefined))}
+            >
+              Reject and cancel
+            </button>
+            <button
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => confirm(`Add ${order.customer.phone} to the block list?`) && run(() => api().admin.block({ kind: "PHONE", phone: order.customer.phone, reason: `Order ${order.number}` }))}
+            >
+              Block this phone
+            </button>
+          </div>
+        </div>
+      )}
+      {order.risk.status === "APPROVED" && <p className="muted small">Fraud check passed.</p>}
+      {order.risk.status === "REJECTED" && <p className="muted small">Rejected in the fraud check.</p>}
+
       <div className="form-grid" style={{ margin: "16px 0", alignItems: "start" }}>
         <div className="panel">
           <h3>Customer</h3>

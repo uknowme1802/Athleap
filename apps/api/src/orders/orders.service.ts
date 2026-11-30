@@ -13,6 +13,7 @@ import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, orderTotal
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 import { NotificationsService } from "../notifications/notifications.service";
+import { CheckoutBlocked, FraudService } from "../fraud/fraud.service";
 import { RESERVATION_MINUTES } from "./orders.dto";
 
 type Tx = Prisma.TransactionClient;
@@ -52,6 +53,8 @@ export function view(o: OrderRow) {
     vatFils: o.vatFils,
     createdAt: o.createdAt,
     placedAt: o.placedAt,
+    // Held by the fraud rules: staff are checking the order before it is prepared. The reasons stay with staff.
+    underReview: o.riskStatus === "REVIEW",
     // While the order waits for payment, when the held stock is let go.
     paymentExpiresAt: o.status === "PENDING_PAYMENT" ? (o.reservations[0]?.expiresAt ?? null) : null,
     address: {
@@ -104,6 +107,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly db: PrismaService,
     private readonly search: SearchIndexer,
     private readonly notifications: NotificationsService,
+    private readonly fraud: FraudService,
   ) {}
 
   /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
@@ -146,6 +150,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         return this.getById(orderId);
       } catch (e) {
         if (isNumberCollision(e) && attempt < 2) continue; // an order number clashed; try another
+        if (e instanceof CheckoutBlocked) await this.fraud.logBlocked(userId, e.reasons).catch(() => undefined);
         throw e;
       }
     }
@@ -293,6 +298,15 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
+    // Fraud rules: a blocked customer or address is refused; a suspicious order is placed but held for review.
+    const risk = await this.fraud.assess(tx, {
+      userId,
+      address,
+      cod: input.paymentMethod === "CASH_ON_DELIVERY",
+      totalFils: totals.totalFils,
+    });
+    if (risk.decision === "BLOCK") throw new CheckoutBlocked(risk.reasons);
+
     // Hold the stock. The condition makes this safe against two buyers racing for the last unit.
     for (const l of lines) {
       const held = await tx.$executeRaw`
@@ -317,6 +331,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         addressId: address.id,
         paymentMethod: input.paymentMethod,
         ...totals,
+        riskStatus: risk.decision === "REVIEW" ? "REVIEW" : "CLEAR",
+        riskReasons: risk.reasons,
         subOrders: {
           create: [...bySeller].map(([sellerId, items]) => {
             const sellerSubtotal = items.reduce((n, l) => n + l.offer.priceFils * l.quantity, 0);
@@ -374,15 +390,25 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     await tx.orderStatusHistory.create({ data: { orderId, status: "PLACED", note } });
     const order = await tx.order.findUniqueOrThrow({
       where: { id: orderId },
-      select: { userId: true, number: true, totalFils: true, paymentMethod: true, subOrders: { select: { sellerId: true, subtotalFils: true, items: { select: { quantity: true } } } } },
+      select: { userId: true, number: true, totalFils: true, paymentMethod: true, riskStatus: true, subOrders: { select: { sellerId: true, subtotalFils: true, items: { select: { quantity: true } } } } },
     });
     await tx.cartItem.deleteMany({ where: { cart: { userId: order.userId } } });
     await this.notifications.toUser(tx, order.userId, { name: "ORDER_PLACED", orderNumber: order.number, totalFils: order.totalFils, cod: order.paymentMethod === "CASH_ON_DELIVERY" }, `placed:${orderId}`);
+    // Sellers hear about a held order only once staff approve it.
+    if (order.riskStatus !== "REVIEW") await this.notifySellers(tx, orderId);
+    return true;
+  }
+
+  /** Tells each seller in the order that they have a new parcel to prepare. */
+  async notifySellers(tx: Tx, orderId: string): Promise<void> {
+    const order = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { number: true, subOrders: { select: { sellerId: true, subtotalFils: true, items: { select: { quantity: true } } } } },
+    });
     for (const s of order.subOrders) {
       const itemCount = s.items.reduce((n, i) => n + i.quantity, 0);
       await this.notifications.toSeller(tx, s.sellerId, { name: "SELLER_NEW_ORDER", orderNumber: order.number, itemCount, subtotalFils: s.subtotalFils }, `new-order:${orderId}`);
     }
-    return true;
   }
 
   /** PENDING_PAYMENT -> CANCELLED, giving the held stock back. False if the order was not waiting. */

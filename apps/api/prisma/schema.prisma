@@ -56,6 +56,19 @@ enum OrderStatus {
   REFUNDED
 }
 
+/// Fraud screening of an order. REVIEW orders are placed but held until staff approve or reject them.
+enum RiskStatus {
+  CLEAR
+  REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum BlockKind {
+  PHONE
+  ADDRESS
+}
+
 enum SubOrderStatus {
   PENDING
   ACCEPTED
@@ -408,6 +421,9 @@ model Order {
   totalFils       Int
   vatFils         Int // VAT portion included in total
   couponId        String?
+  riskStatus      RiskStatus    @default(CLEAR)
+  /// Codes from the fraud rules that held this order (see RISK_REASON_LABELS in @looma/shared).
+  riskReasons     String[]      @default([])
   placedAt        DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -423,6 +439,7 @@ model Order {
 
   @@index([userId, createdAt])
   @@index([status])
+  @@index([riskStatus])
 }
 
 /// Items from one seller within an order. Each seller ships and is paid for their own part.
@@ -725,4 +742,16 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+/// Phone numbers (E.164) and delivery addresses (see addressKey in @looma/shared) that may not check out.
+model BlockListEntry {
+  id          String    @id @default(cuid())
+  kind        BlockKind
+  value       String
+  reason      String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([kind, value])
 }
