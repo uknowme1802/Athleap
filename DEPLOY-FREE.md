@@ -16,7 +16,9 @@ This is fine for showing the site, not for real customers.
 2. From your PC, load the demo data once (migrations run automatically when the API starts):
    ```
    cd apps/api
-   set DATABASE_URL=<neon string>      (PowerShell: $env:DATABASE_URL="<neon string>")
+   # PowerShell (quotes needed because of the & in the string). Use the direct host (no "-pooler")
+   # and drop "&channel_binding=require" from the string.
+   $env:DATABASE_URL = "<neon string>"
    pnpm exec prisma migrate deploy
    pnpm exec tsx prisma/seed.ts
    ```
