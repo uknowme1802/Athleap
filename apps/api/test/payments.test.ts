@@ -229,7 +229,12 @@ describe.skipIf(!process.env.DATABASE_URL)("online payments", () => {
     const u = await shopper();
     const order = (await checkout(u, "CARD").expect(201)).body;
     await request(t.http).post(`/orders/${order.number}/payment/card`).set(u.auth).send(goodCard).expect(200);
-    const cancelled = await request(t.http).post(`/orders/${order.number}/cancel`).set(u.auth).expect(200);
+    const asked = await request(t.http).post(`/orders/${order.number}/cancel`).set(u.auth).send({ category: "Delivery", issue: "Delivery is too slow", description: "Need it sooner" }).expect(200);
+    // Held for staff: still placed, nothing refunded yet.
+    expect(asked.body).toMatchObject({ status: "PLACED", cancellation: { status: "REQUESTED" } });
+    expect(await db.refund.count({ where: { payment: { order: { number: order.number } } } })).toBe(0);
+    await request(t.http).post(`/admin/orders/${order.number}/cancellation`).set(u.auth).send({ decision: "approve" }).expect(403);
+    const cancelled = await request(t.http).post(`/admin/orders/${order.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(200);
     expect(cancelled.body.status).toBe("CANCELLED");
     const p = await db.payment.findFirstOrThrow({ where: { order: { number: order.number } }, include: { refunds: true } });
     expect(p.status).toBe("REFUNDED");
@@ -243,7 +248,7 @@ describe.skipIf(!process.env.DATABASE_URL)("online payments", () => {
     const u = await shopper();
     const order = (await checkout(u, "UPI").expect(201)).body;
     await request(t.http).post(`/orders/${order.number}/payment/simulate`).set(u.auth).send({ outcome: "PAID" }).expect(200);
-    await request(t.http).post(`/admin/orders/${order.number}/cancel`).set(admin.auth).send({ reason: "Out of stock at the warehouse" }).expect(200);
+    await request(t.http).post(`/admin/orders/${order.number}/cancel`).set(admin.auth).send({ category: "Stock and fulfilment", issue: "Out of stock", description: "Out of stock at the warehouse" }).expect(200);
     const p = await db.payment.findFirstOrThrow({ where: { order: { number: order.number } }, include: { refunds: true } });
     expect(p).toMatchObject({ status: "REFUNDED" });
     expect(p.refunds[0]).toMatchObject({ amountFils: order.totalFils });
@@ -255,7 +260,7 @@ describe.skipIf(!process.env.DATABASE_URL)("online payments", () => {
     for (const status of ["ACCEPTED", "PACKED", "SHIPPED"] as const) {
       await request(t.http).post(`/admin/orders/${o2.number}/parcels/${parcel.id}/status`).set(admin.auth).send(status === "SHIPPED" ? { status, carrier: "Aramex" } : { status }).expect(200);
     }
-    await request(t.http).post(`/admin/orders/${o2.number}/cancel`).set(admin.auth).send({}).expect(409);
+    await request(t.http).post(`/admin/orders/${o2.number}/cancel`).set(admin.auth).send({ category: "Other", issue: "Other", description: "Testing a shipped order" }).expect(409);
     expect(await db.refund.count({ where: { payment: { order: { number: o2.number } } } })).toBe(0);
   });
 

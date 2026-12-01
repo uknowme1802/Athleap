@@ -144,7 +144,7 @@ export default function ShopView({
           </FilterGroup>
           <FilterGroup title="Deals and delivery">
             <Check label="On sale" checked={f.sale} onChange={() => update("sale", f.sale ? null : "1")} />
-            <Check label="Express delivery" checked={f.express} onChange={() => update("express", f.express ? null : "1")} />
+            <Check label="Leap delivery" checked={f.express} onChange={() => update("express", f.express ? null : "1")} />
           </FilterGroup>
         </aside>
 

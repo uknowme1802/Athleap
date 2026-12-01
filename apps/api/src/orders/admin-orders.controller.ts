@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard, AuthUser, CurrentUser, Roles, RolesGuard } from "../auth/auth.guard";
 import { parseOrThrow } from "../catalog/catalog.dto";
-import { AdminOrdersService, adminOrdersQuery, cancelBody, parcelStatusBody, riskDecisionBody } from "./admin-orders.service";
+import { AdminOrdersService, adminOrdersQuery, cancelBody, cancellationDecisionBody, parcelStatusBody, riskDecisionBody } from "./admin-orders.service";
 
 /** Order management and the numbers for the admin home page. */
 @Controller("admin")
@@ -45,6 +45,12 @@ export class AdminOrdersController {
   @Post("orders/:number/cancel")
   @HttpCode(200)
   cancel(@CurrentUser() user: AuthUser, @Param("number") number: string, @Body() body: unknown) {
-    return this.orders.cancel(user.id, number, parseOrThrow(cancelBody, body ?? {}).reason);
+    return this.orders.cancel(user.id, number, parseOrThrow(cancelBody, body ?? {}));
+  }
+
+  @Post("orders/:number/cancellation")
+  @HttpCode(200)
+  decideCancellation(@CurrentUser() user: AuthUser, @Param("number") number: string, @Body() body: unknown) {
+    return this.orders.decideCancellation(user.id, number, parseOrThrow(cancellationDecisionBody, body));
   }
 }

@@ -1,4 +1,5 @@
 "use client";
+import LeapIcon from "@/components/LeapIcon";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -191,7 +192,7 @@ export default function ProductView({ product: p, related }: { product: ProductD
                 {offer.seller.rating != null && <div className="muted small">★ {offer.seller.rating} seller rating</div>}
               </div>
               <div className="small">
-                {offer.express ? <span className="express">Express</span> : null} {offer.express ? "Get it tomorrow" : "Delivery in 2–4 days"}
+                {offer.express ? <span className="express"><LeapIcon />Leap</span> : null} {offer.express ? "Get it tomorrow" : "Delivery in 2–4 days"}
               </div>
             </div>
           )}
@@ -214,7 +215,7 @@ export default function ProductView({ product: p, related }: { product: ProductD
                     <strong>{o.seller.isLooma ? "Athleap" : o.seller.name}</strong>
                     <span className="muted small">
                       {o.seller.rating != null ? ` ★ ${o.seller.rating} · ` : " "}
-                      {o.express ? "Express" : "Standard"}
+                      {o.express ? "Leap" : "Standard"}
                     </span>
                   </span>
                   <strong>{aed(o.priceFils)}</strong>

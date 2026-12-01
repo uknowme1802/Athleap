@@ -122,7 +122,7 @@ export default async function Home() {
       </section>
 
       <Rail title="Deals" href="/shop?sale=1" items={deals.data.items} />
-      <Rail title="Express delivery" href="/shop?express=1" items={express.data.items} />
+      <Rail title="Leap delivery" href="/shop?express=1" items={express.data.items} />
     </>
   );
 }

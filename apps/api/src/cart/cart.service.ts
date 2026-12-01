@@ -19,7 +19,7 @@ const offerSelect = {
       colour: true,
       size: true,
       images: true,
-      product: { select: { slug: true, title: true, images: true, isPublished: true, brand: { select: { name: true } } } },
+      product: { select: { slug: true, title: true, images: true, isPublished: true, brand: { select: { name: true } }, category: { select: { slug: true } } } },
     },
   },
 } satisfies Prisma.OfferSelect;
@@ -84,6 +84,7 @@ export class CartService {
           slug: o.variant.product.slug,
           title: o.variant.product.title,
           brand: o.variant.product.brand.name,
+          category: o.variant.product.category.slug,
           colour: o.variant.colour,
           size: o.variant.size,
           image,

@@ -17,7 +17,7 @@ import { CouponsService } from "../coupons/coupons.service";
 import { CheckoutBlocked, FraudService } from "../fraud/fraud.service";
 import { PaymentGateway } from "../payments/payment.gateway";
 import { RefundService } from "../payments/refund.service";
-import { RESERVATION_MINUTES } from "./orders.dto";
+import { CancelReason, RESERVATION_MINUTES } from "./orders.dto";
 
 type Tx = Prisma.TransactionClient;
 
@@ -32,6 +32,7 @@ export interface CheckoutIssue {
 export const orderInclude = {
   address: true,
   coupon: { select: { code: true } },
+  cancellation: true,
   history: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   reservations: { where: { status: "ACTIVE" }, select: { expiresAt: true }, take: 1 },
   subOrders: {
@@ -52,6 +53,20 @@ export function view(o: OrderRow) {
     subtotalFils: o.subtotalFils,
     discountFils: o.discountFils,
     couponCode: o.coupon?.code ?? null,
+    // A customer's cancellation request waits for staff; the reason is shown back to the customer.
+    cancellation: o.cancellation
+      ? {
+          status: o.cancellation.status,
+          source: o.cancellation.source,
+          // Staff reasons are internal wording; the customer sees what they were told (the description).
+          category: o.cancellation.source === "ADMIN" ? null : o.cancellation.category,
+          issue: o.cancellation.source === "ADMIN" ? null : o.cancellation.issue,
+          description: o.cancellation.description,
+          decisionNote: o.cancellation.decisionNote,
+          requestedAt: o.cancellation.createdAt,
+          decidedAt: o.cancellation.decidedAt,
+        }
+      : null,
     deliveryFeeFils: o.deliveryFeeFils,
     codFeeFils: o.codFeeFils,
     totalFils: o.totalFils,
@@ -59,7 +74,7 @@ export function view(o: OrderRow) {
     createdAt: o.createdAt,
     placedAt: o.placedAt,
     // Held by the fraud rules: staff are checking the order before it is prepared. The reasons stay with staff.
-    underReview: o.riskStatus === "REVIEW",
+    underReview: o.riskStatus === "REVIEW" && o.status === "PLACED",
     // While the order waits for payment, when the held stock is let go.
     paymentExpiresAt: o.status === "PENDING_PAYMENT" ? (o.reservations[0]?.expiresAt ?? null) : null,
     address: {
@@ -203,20 +218,46 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Customer cancellation. Allowed while waiting for payment, and for placed orders before any
-   * seller has started on them. An order that was paid online is refunded in full.
+   * Customer cancellation, with a reason. An order still waiting for payment is cancelled at once.
+   * A placed order nobody has started on becomes a request that staff approve or reject; until then nothing is prepared.
    */
-  async cancel(userId: string, number: string) {
+  async cancel(userId: string, number: string, reason: CancelReason) {
     const order = await this.db.order.findFirst({ where: { number, userId }, select: { id: true } });
     if (!order) throw new NotFoundException("That order does not exist");
 
-    const done = await this.db.$transaction(async (tx) => {
-      if (await this.releaseOrder(tx, order.id, "RELEASED", "Cancelled by customer")) return true;
-      return this.cancelPlaced(tx, order.id);
+    const outcome = await this.db.$transaction(async (tx) => {
+      if (await this.releaseOrder(tx, order.id, "RELEASED", "Cancelled by customer")) {
+        await this.recordCancellation(tx, order.id, userId, reason, "APPROVED");
+        return "cancelled" as const;
+      }
+      const open = await tx.order.findFirst({ where: { id: order.id, status: "PLACED", subOrders: { every: { status: "PENDING" } } }, select: { id: true } });
+      if (!open) return "closed" as const;
+      const existing = await tx.orderCancellation.findUnique({ where: { orderId: order.id } });
+      if (existing?.status === "REQUESTED") return "duplicate" as const;
+      await this.recordCancellation(tx, order.id, userId, reason, "REQUESTED");
+      await tx.orderStatusHistory.create({ data: { orderId: order.id, status: "PLACED", note: `Customer asked to cancel (${reason.issue}). Waiting for Athleap` } });
+      return "requested" as const;
     });
-    if (!done) throw new ConflictException("This order can no longer be cancelled here. Please contact support.");
-    await this.touchSearch(order.id);
+    if (outcome === "closed") throw new ConflictException("This order can no longer be cancelled here. Please contact support.");
+    if (outcome === "duplicate") throw new ConflictException("You have already asked to cancel this order. We will get back to you soon.");
+    if (outcome === "cancelled") await this.touchSearch(order.id);
     return this.get(userId, number);
+  }
+
+  /** Saves why an order is being cancelled. A new request replaces an earlier rejected one. */
+  private async recordCancellation(tx: Tx, orderId: string, userId: string, r: CancelReason, status: "REQUESTED" | "APPROVED") {
+    const data = {
+      source: "CUSTOMER" as const,
+      status,
+      category: r.category,
+      issue: r.issue,
+      description: r.description,
+      requestedById: userId,
+      decidedById: null,
+      decisionNote: null,
+      decidedAt: status === "APPROVED" ? new Date() : null,
+    };
+    await tx.orderCancellation.upsert({ where: { orderId }, create: { orderId, ...data }, update: { ...data, createdAt: new Date() } });
   }
 
   // ─────────────────── called by payments and background jobs ───────────────────
@@ -452,36 +493,6 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     await this.coupons.release(tx, orderId);
     await tx.payment.updateMany({ where: { orderId, status: "PENDING" }, data: { status: "FAILED" } });
     await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED" satisfies OrderStatus, note } });
-    return true;
-  }
-
-  /** A placed order no seller has touched yet: cancel it, restock, and refund it if it was paid online. */
-  private async cancelPlaced(tx: Tx, orderId: string): Promise<boolean> {
-    const flipped = await tx.order.updateMany({
-      where: {
-        id: orderId,
-        status: "PLACED",
-        subOrders: { every: { status: "PENDING" } },
-      },
-      data: { status: "CANCELLED" },
-    });
-    if (flipped.count === 0) return false;
-
-    const items = await tx.orderItem.findMany({
-      where: { subOrder: { orderId } },
-      orderBy: { offerId: "asc" },
-      select: { offerId: true, quantity: true },
-    });
-    for (const i of items) {
-      await tx.$executeRaw`UPDATE "Offer" SET "stock" = "stock" + ${i.quantity} WHERE "id" = ${i.offerId}`;
-    }
-    await tx.subOrder.updateMany({ where: { orderId }, data: { status: "CANCELLED" } });
-    await this.coupons.release(tx, orderId);
-    await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED", note: "Cancelled by customer" } });
-    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, number: true, payments: true } });
-    const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");
-    if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: "Cancelled by customer", idempotencyKey: `cancel-${orderId}` });
-    await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: false, reason: null, ...(paid ? { refundFils: paid.amountFils } : {}) }, `cancelled:${orderId}`);
     return true;
   }
 }

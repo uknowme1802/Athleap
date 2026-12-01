@@ -108,7 +108,7 @@ export default function Header({ categories }: { categories: Category[] }) {
                     <h5>Featured</h5>
                     <Link href={`/shop?gender=${g}&sort=new`}>New arrivals</Link>
                     <Link href={`/shop?gender=${g}&sale=1`}>Sale</Link>
-                    <Link href={`/shop?gender=${g}&express=1`}>Express delivery</Link>
+                    <Link href={`/shop?gender=${g}&express=1`}>Leap delivery</Link>
                   </div>
                   <div className="mega-cats">
                     <h5>Shop by category</h5>

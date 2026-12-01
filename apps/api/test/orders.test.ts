@@ -13,6 +13,8 @@ const address = {
   building: "Tower 4",
 };
 
+const WHY = { category: "Changed my mind", issue: "No longer need it", description: "I do not need it any more" };
+
 describe.skipIf(!process.env.DATABASE_URL)("orders", () => {
   let t: TestApp;
   let app: INestApplication;
@@ -184,28 +186,57 @@ describe.skipIf(!process.env.DATABASE_URL)("orders", () => {
     const [a] = await offersFrom(1);
     await addToCart(u.auth, a.id, 2);
     const res = await place(u, "CARD").expect(201);
-    const c = await request(t.http).post(`/orders/${res.body.number}/cancel`).set(u.auth).expect(200);
-    expect(c.body.status).toBe("CANCELLED");
+    const c = await request(t.http).post(`/orders/${res.body.number}/cancel`).set(u.auth).send(WHY).expect(200);
+    expect(c.body).toMatchObject({ status: "CANCELLED", cancellation: { status: "APPROVED", category: "Changed my mind" } });
     expect(await stock(a.id)).toEqual({ stock: a.stock, reserved: 0 });
   });
 
-  it("cancels an untouched cash on delivery order and restocks, but not once a seller started", async () => {
+  it("asks a customer why, and holds a placed order's cancellation for staff", async () => {
+    const admin = await t.signInAdmin();
+    users.push(admin.userId);
     const u = await customer();
     const [a, b] = await offersFrom(2);
     await addToCart(u.auth, a.id, 2);
     const first = await place(u, "CASH_ON_DELIVERY").expect(201);
-    expect(await stock(a.id)).toEqual({ stock: a.stock - 2, reserved: 0 });
-    const c = await request(t.http).post(`/orders/${first.body.number}/cancel`).set(u.auth).expect(200);
-    expect(c.body.status).toBe("CANCELLED");
-    expect(await stock(a.id)).toEqual({ stock: a.stock, reserved: 0 });
-    // Cancelling twice is refused rather than restocking twice.
-    await request(t.http).post(`/orders/${first.body.number}/cancel`).set(u.auth).expect(409);
-    expect(await stock(a.id)).toEqual({ stock: a.stock, reserved: 0 });
+    const url = `/orders/${first.body.number}/cancel`;
 
+    // A reason is required, and the issue must belong to the category.
+    await request(t.http).post(url).set(u.auth).send({}).expect(400);
+    await request(t.http).post(url).set(u.auth).send({ ...WHY, issue: "Out of stock" }).expect(400);
+    await request(t.http).post(url).set(u.auth).send({ ...WHY, description: "no" }).expect(400);
+    // Staff-only reasons are not for customers.
+    await request(t.http).post(url).set(u.auth).send({ category: "Risk and compliance", issue: "Suspected fraud", description: "Not for customers" }).expect(400);
+
+    // The request is held: still placed, stock still taken, parcels cannot move.
+    const asked = await request(t.http).post(url).set(u.auth).send(WHY).expect(200);
+    expect(asked.body).toMatchObject({ status: "PLACED", cancellation: { status: "REQUESTED", source: "CUSTOMER", issue: "No longer need it" } });
+    expect(await stock(a.id)).toEqual({ stock: a.stock - 2, reserved: 0 });
+    await request(t.http).post(url).set(u.auth).send(WHY).expect(409); // already asked
+    const detail = await request(t.http).get(`/admin/orders/${first.body.number}`).set(admin.auth).expect(200);
+    expect(detail.body.cancellation).toMatchObject({ status: "REQUESTED", requestedBy: { id: u.userId, phone: u.phone } });
+    expect(detail.body.customer.id).toBe(u.userId);
+    const parcel = detail.body.parcels[0].id;
+    await request(t.http).post(`/admin/orders/${first.body.number}/parcels/${parcel}/status`).set(admin.auth).send({ status: "ACCEPTED" }).expect(409);
+    const list = await request(t.http).get("/admin/orders?cancel=REQUESTED").set(admin.auth).expect(200);
+    expect(list.body.items.map((o: { number: string }) => o.number)).toContain(first.body.number);
+
+    // Staff turn it down: the order carries on and the customer may ask again later.
+    const kept = await request(t.http).post(`/admin/orders/${first.body.number}/cancellation`).set(admin.auth).send({ decision: "reject", note: "Already packed" }).expect(200);
+    expect(kept.body).toMatchObject({ status: "PLACED", cancellation: { status: "REJECTED", decisionNote: "Already packed", decidedBy: { id: admin.userId } } });
+    await request(t.http).post(`/admin/orders/${first.body.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(409); // nothing waiting
+    await request(t.http).post(`/admin/orders/${first.body.number}/parcels/${parcel}/status`).set(admin.auth).send({ status: "ACCEPTED" }).expect(200);
+
+    // Once a seller started, the customer cannot ask any more.
+    await request(t.http).post(url).set(u.auth).send(WHY).expect(409);
+
+    // A fresh order: staff approve, so it is cancelled and restocked.
     await addToCart(u.auth, b.id, 1);
     const second = await place(u, "CASH_ON_DELIVERY").expect(201);
-    await db.subOrder.updateMany({ where: { order: { number: second.body.number } }, data: { status: "ACCEPTED" } });
-    await request(t.http).post(`/orders/${second.body.number}/cancel`).set(u.auth).expect(409);
+    await request(t.http).post(`/orders/${second.body.number}/cancel`).set(u.auth).send(WHY).expect(200);
+    const done = await request(t.http).post(`/admin/orders/${second.body.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(200);
+    expect(done.body).toMatchObject({ status: "CANCELLED", cancellation: { status: "APPROVED", requestedBy: { id: u.userId }, decidedBy: { id: admin.userId } } });
+    expect(await stock(b.id)).toEqual({ stock: b.stock, reserved: 0 });
+    await request(t.http).post(`/admin/orders/${second.body.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(409);
   });
 
   it("starting a new checkout releases the earlier unpaid one", async () => {
@@ -278,7 +309,7 @@ describe.skipIf(!process.env.DATABASE_URL)("orders", () => {
     await addToCart(u.auth, a.id, 1);
     const res = await place(u, "CASH_ON_DELIVERY").expect(201);
     await request(t.http).get(`/orders/${res.body.number}`).set(other.auth).expect(404);
-    await request(t.http).post(`/orders/${res.body.number}/cancel`).set(other.auth).expect(404);
+    await request(t.http).post(`/orders/${res.body.number}/cancel`).set(other.auth).send(WHY).expect(404);
     expect((await request(t.http).get("/orders").set(other.auth).expect(200)).body.total).toBe(0);
   });
 });

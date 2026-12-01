@@ -175,13 +175,14 @@ describe.skipIf(!process.env.DATABASE_URL)("notifications", () => {
   it("says why an order was cancelled, and by whom", async () => {
     const byStaff = await buyer();
     const a = await placeOrder(byStaff);
-    await request(t.http).post(`/admin/orders/${a.number}/cancel`).set(admin.auth).send({ reason: "Out of stock at the warehouse." }).expect(200);
+    await request(t.http).post(`/admin/orders/${a.number}/cancel`).set(admin.auth).send({ category: "Stock and fulfilment", issue: "Out of stock", description: "Out of stock at the warehouse." }).expect(200);
     const mine = await msgs(a.number, byStaff.phone);
     expect(mine.find((m) => m.template === "ORDER_CANCELLED")!.body).toContain("Athleap had to cancel it. Out of stock at the warehouse.");
 
     const byCustomer = await buyer();
     const b = await placeOrder(byCustomer);
-    await request(t.http).post(`/orders/${b.number}/cancel`).set(byCustomer.auth).expect(200);
+    await request(t.http).post(`/orders/${b.number}/cancel`).set(byCustomer.auth).send({ category: "Changed my mind", issue: "No longer need it", description: "Not needed any more" }).expect(200);
+    await request(t.http).post(`/admin/orders/${b.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(200);
     expect((await msgs(b.number, byCustomer.phone)).find((m) => m.template === "ORDER_CANCELLED")!.body).toContain("As you asked");
   });
 

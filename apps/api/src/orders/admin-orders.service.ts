@@ -9,6 +9,7 @@ import { RefundService } from "../payments/refund.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { shipmentView } from "../courier/shipment.view";
+import { CancelReason, staffCancelReasonBody } from "./orders.dto";
 import { orderInclude, OrdersService, view } from "./orders.service";
 
 const page = {
@@ -22,6 +23,8 @@ export const adminOrdersQuery = z.object({
     .optional(),
   /** Only orders in this fraud-review state (REVIEW = waiting for a decision). */
   risk: z.enum(["REVIEW", "APPROVED", "REJECTED"]).optional(),
+  /** Only orders with a customer cancellation request waiting for a decision. */
+  cancel: z.enum(["REQUESTED"]).optional(),
   /** Order number, customer name or phone. */
   q: z.string().trim().max(60).optional(),
   ...page,
@@ -38,7 +41,13 @@ export const riskDecisionBody = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
-export const cancelBody = z.object({ reason: z.string().trim().max(300).optional() });
+/** Staff must say why: category, issue and a description. */
+export const cancelBody = staffCancelReasonBody;
+
+export const cancellationDecisionBody = z.object({
+  decision: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(300).optional(),
+});
 
 /** A parcel moves one step at a time. Cancelling is a separate action. */
 const NEXT: Partial<Record<SubOrderStatus, SubOrderStatus>> = {
@@ -75,7 +84,7 @@ export class AdminOrdersService {
   ) {}
 
   async stats() {
-    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, courierAttention, byStatus, revenue, today] = await Promise.all([
+    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, courierAttention, cancelRequests, byStatus, revenue, today] = await Promise.all([
       this.db.seller.count({ where: { status: "PENDING" } }),
       this.db.offer.count({ where: { status: "PENDING_REVIEW" } }),
       this.db.brandAuthorisation.count({ where: { approvedAt: null } }),
@@ -83,6 +92,7 @@ export class AdminOrdersService {
       this.db.return.count({ where: { status: { in: ["REQUESTED", "RECEIVED"] } } }),
       this.db.order.count({ where: { riskStatus: "REVIEW", status: "PLACED" } }),
       this.db.shipment.count({ where: { status: { in: ["FAILED_ATTEMPT", "RETURNING", "RETURNED"] } } }),
+      this.db.orderCancellation.count({ where: { status: "REQUESTED" } }),
       this.db.order.groupBy({ by: ["status"], _count: { _all: true } }),
       this.db.order.aggregate({
         where: { status: { in: ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED"] } },
@@ -94,7 +104,7 @@ export class AdminOrdersService {
     const orders: Record<string, number> = {};
     for (const r of byStatus) orders[r.status] = r._count._all;
     return {
-      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders, courierAttention },
+      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders, courierAttention, cancelRequests },
       orders,
       ordersToday: today,
       salesFils: revenue._sum.totalFils ?? 0,
@@ -102,10 +112,11 @@ export class AdminOrdersService {
     };
   }
 
-  async list(q: { status?: OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page: number; limit: number }) {
+  async list(q: { status?: OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page: number; limit: number; cancel?: "REQUESTED" }) {
     const where: Prisma.OrderWhereInput = {};
     if (q.status) where.status = q.status;
     if (q.risk) where.riskStatus = q.risk;
+    if (q.cancel) where.cancellation = { is: { status: q.cancel } };
     if (q.q) {
       where.OR = [
         { number: { contains: q.q, mode: "insensitive" } },
@@ -123,6 +134,7 @@ export class AdminOrdersService {
         take: q.limit,
         include: {
           address: { select: { fullName: true, phone: true, emirate: true } },
+          cancellation: { select: { status: true } },
           subOrders: { select: { status: true, seller: { select: { businessName: true } } } },
         },
       }),
@@ -141,6 +153,7 @@ export class AdminOrdersService {
         customer: { name: o.address.fullName, phone: o.address.phone, emirate: o.address.emirate },
         sellers: o.subOrders.map((s) => s.seller.businessName),
         parcels: o.subOrders.map((s) => s.status),
+        cancelRequested: o.cancellation?.status === "REQUESTED",
       })),
     };
   }
@@ -167,6 +180,7 @@ export class AdminOrdersService {
       throw new ConflictException(`This order is ${order.status.toLowerCase().replace(/_/g, " ")} and can no longer be updated`);
     }
     if (order.riskStatus === "REVIEW") throw new ConflictException("This order is held for a fraud check. Approve it before preparing the parcels.");
+    if (order.cancellation?.status === "REQUESTED") throw new ConflictException("The customer asked to cancel this order. Approve or reject the request before preparing the parcels.");
     const parcel = order.subOrders.find((s) => s.id === parcelId);
     if (!parcel) throw new NotFoundException("That parcel is not part of this order");
     if (NEXT[parcel.status] !== input.status) {
@@ -251,23 +265,68 @@ export class AdminOrdersService {
       if (!["PLACED", "CONFIRMED"].includes(order.status) || order.subOrders.some((s) => s.status === "SHIPPED" || s.status === "DELIVERED")) {
         throw new ConflictException("Only orders that have not been shipped can be rejected");
       }
-      await this.db.$transaction((tx) => this.cancelInTx(tx, adminId, order, input.note ?? "We could not verify this order", true));
+      const note = input.note ?? "We could not verify this order";
+      await this.db.$transaction(async (tx) => {
+        await this.cancelInTx(tx, adminId, order, note, true);
+        await this.saveAdminCancellation(tx, order, adminId, { category: "Risk and compliance", issue: "Suspected fraud", description: note });
+      });
     }
     return this.get(number);
   }
 
-  /** Cancels an order that has not left the warehouse and puts its stock back. An order paid online is refunded in full. */
-  async cancel(adminId: string, number: string, reason?: string) {
+  /** Cancels an order that has not left the warehouse and puts its stock back. An order paid online is refunded in full. Staff must give a reason. */
+  async cancel(adminId: string, number: string, input: CancelReason) {
     const order = await this.find(number);
+    this.assertCancellable(order);
+    await this.db.$transaction(async (tx) => {
+      await this.cancelInTx(tx, adminId, order, input.description);
+      await this.saveAdminCancellation(tx, order, adminId, input);
+    });
+    return this.get(number);
+  }
+
+  /** A customer asked to cancel a placed order: staff approve (the order is cancelled and refunded) or reject (it carries on). */
+  async decideCancellation(adminId: string, number: string, input: z.infer<typeof cancellationDecisionBody>) {
+    const order = await this.find(number);
+    if (order.cancellation?.status !== "REQUESTED") throw new ConflictException("There is no cancellation request waiting on this order");
+    if (input.decision === "approve") {
+      this.assertCancellable(order);
+      await this.db.$transaction(async (tx) => {
+        await this.cancelInTx(tx, adminId, order, null, false, true);
+        await tx.orderCancellation.update({ where: { orderId: order.id }, data: { status: "APPROVED", decidedById: adminId, decidedAt: new Date(), decisionNote: input.note ?? null } });
+      });
+    } else {
+      await this.db.$transaction(async (tx) => {
+        const r = await tx.orderCancellation.updateMany({ where: { orderId: order.id, status: "REQUESTED" }, data: { status: "REJECTED", decidedById: adminId, decidedAt: new Date(), decisionNote: input.note ?? null } });
+        if (r.count === 0) throw new ConflictException("This request was just updated. Please reload.");
+        await tx.orderStatusHistory.create({ data: { orderId: order.id, status: order.status, note: input.note ? `Cancellation request declined: ${input.note}` : "Cancellation request declined" } });
+        await tx.auditLog.create({ data: { actorId: adminId, action: "order.cancellation_rejected", entityType: "Order", entityId: order.id, after: { note: input.note ?? null } } });
+      });
+    }
+    return this.get(number);
+  }
+
+  private assertCancellable(order: Awaited<ReturnType<AdminOrdersService["find"]>>) {
     if (!["PLACED", "CONFIRMED"].includes(order.status) || order.subOrders.some((s) => s.status === "SHIPPED" || s.status === "DELIVERED")) {
       throw new ConflictException("Only orders that have not been shipped can be cancelled");
     }
-    await this.db.$transaction((tx) => this.cancelInTx(tx, adminId, order, reason));
-    return this.get(number);
+  }
+
+  /** Keeps a record of why staff cancelled. If the customer had asked first, their request is marked approved instead of overwritten. */
+  private async saveAdminCancellation(tx: Prisma.TransactionClient, order: { id: string; cancellation: { status: string } | null }, adminId: string, r: CancelReason) {
+    if (order.cancellation?.status === "REQUESTED") {
+      await tx.orderCancellation.update({
+        where: { orderId: order.id },
+        data: { status: "APPROVED", decidedById: adminId, decidedAt: new Date(), decisionNote: `${r.issue}. ${r.description}` },
+      });
+      return;
+    }
+    const data = { source: "ADMIN" as const, status: "APPROVED" as const, category: r.category, issue: r.issue, description: r.description, requestedById: adminId, decidedById: adminId, decidedAt: new Date(), decisionNote: null };
+    await tx.orderCancellation.upsert({ where: { orderId: order.id }, create: { orderId: order.id, ...data }, update: data });
   }
 
   /** The cancel steps, shared by a plain cancel and by rejecting an order held for a fraud check. */
-  private async cancelInTx(tx: Prisma.TransactionClient, adminId: string, order: Awaited<ReturnType<AdminOrdersService["find"]>>, reason: string | undefined, risk = false) {
+  private async cancelInTx(tx: Prisma.TransactionClient, adminId: string, order: Awaited<ReturnType<AdminOrdersService["find"]>>, reason: string | null, risk = false, byCustomer = false) {
       const flipped = await tx.order.updateMany({ where: { id: order.id, status: order.status }, data: { status: "CANCELLED", ...(risk ? { riskStatus: "REJECTED" } : {}) } });
       if (flipped.count === 0) throw new ConflictException("This order was just updated. Please reload.");
       const items = await tx.orderItem.findMany({
@@ -283,11 +342,11 @@ export class AdminOrdersService {
       await this.coupons.release(tx, order.id);
       // Paid online: the customer gets everything back, delivery included, since nothing was shipped.
       const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");
-      if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: reason ? `Order cancelled: ${reason}` : "Order cancelled by Athleap", idempotencyKey: `cancel-${order.id}` });
+      if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: byCustomer ? "Cancelled at the customer's request" : reason ? `Order cancelled: ${reason}` : "Order cancelled by Athleap", idempotencyKey: `cancel-${order.id}` });
       await tx.orderStatusHistory.create({
-        data: { orderId: order.id, status: "CANCELLED", note: reason ? `Cancelled by Athleap: ${reason}` : "Cancelled by Athleap" },
+        data: { orderId: order.id, status: "CANCELLED", note: byCustomer ? "Cancelled at the customer's request" : reason ? `Cancelled by Athleap: ${reason}` : "Cancelled by Athleap" },
       });
-      await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: true, reason: reason ?? null, ...(paid ? { refundFils: paid.amountFils } : {}) }, `cancelled:${order.id}`);
+      await this.notifications.toUser(tx, order.userId, { name: "ORDER_CANCELLED", orderNumber: order.number, byStaff: !byCustomer, reason: reason ?? null, ...(paid ? { refundFils: paid.amountFils } : {}) }, `cancelled:${order.id}`);
       await tx.auditLog.create({
         data: {
           actorId: adminId,
@@ -303,7 +362,12 @@ export class AdminOrdersService {
   private async find(number: string) {
     const order = await this.db.order.findUnique({
       where: { number },
-      include: { ...orderInclude, user: { select: { id: true, name: true, phone: true, email: true } }, payments: true },
+      include: {
+        ...orderInclude,
+        cancellation: { include: { requestedBy: { select: { id: true, name: true, phone: true, email: true, role: true } }, decidedBy: { select: { id: true, name: true, phone: true, email: true, role: true } } } },
+        user: { select: { id: true, name: true, phone: true, email: true } },
+        payments: true,
+      },
     });
     if (!order) throw new NotFoundException("Order not found");
     return order;
@@ -313,7 +377,11 @@ export class AdminOrdersService {
     const v = view(o);
     return {
       ...v,
-      customer: { name: o.user.name, phone: o.user.phone, email: o.user.email },
+      customer: { id: o.user.id, name: o.user.name, phone: o.user.phone, email: o.user.email },
+      // Who asked, who decided: the ids and account details of both, for the audit trail.
+      cancellation: o.cancellation
+        ? { ...v.cancellation!, category: o.cancellation.category, issue: o.cancellation.issue, requestedBy: o.cancellation.requestedBy, decidedBy: o.cancellation.decidedBy }
+        : null,
       risk: { status: o.riskStatus, reasons: labelled(o.riskReasons) },
       payments: o.payments.map((p) => ({ method: p.method, status: p.status, amountFils: p.amountFils })),
       // view() lists parcels in the same order as the rows, so the ids line up.

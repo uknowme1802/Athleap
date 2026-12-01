@@ -203,7 +203,7 @@ export function createApiClient(opts: ClientOptions) {
         post<T.Order>("/orders", { addressId, paymentMethod, ...(couponCode ? { couponCode } : {}) }),
       list: (page = 1, limit = 10) => getAuth<T.Page<T.OrderSummary>>("/orders", { page, limit }),
       get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
-      cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
+      cancel: (number: string, reason: T.CancelReason) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`, reason),
       tracking: (number: string) => getAuth<T.OrderTracking>(`/orders/${encodeURIComponent(number)}/tracking`),
       payment: (number: string) => getAuth<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment`),
       payWithCard: (number: string, card: T.CardInput) => post<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment/card`, card),
@@ -261,7 +261,7 @@ export function createApiClient(opts: ClientOptions) {
         getAuth<T.Page<T.AdminBrandRequest>>("/admin/brand-requests", { ...q, pending: q?.pending === false ? "false" : "true" }),
       reviewBrandRequest: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
         post<{ id: string; status: string }>(`/admin/brand-requests/${encodeURIComponent(id)}/review`, { decision, note }),
-      orders: (q?: { status?: T.OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page?: number; limit?: number }) =>
+      orders: (q?: { status?: T.OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; cancel?: "REQUESTED"; q?: string; page?: number; limit?: number }) =>
         getAuth<T.Page<T.AdminOrderSummary>>("/admin/orders", q as Query),
       order: (number: string) => getAuth<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}`),
       updateParcel: (number: string, parcelId: string, update: T.ParcelUpdate) =>
@@ -319,7 +319,9 @@ export function createApiClient(opts: ClientOptions) {
       recordCash: (input: { shipmentIds: string[]; receivedFils: number; reference?: string; note?: string }) =>
         post<T.CodRemittance>("/admin/courier/remittances", input),
       cashHistory: (q?: { page?: number; limit?: number }) => getAuth<T.Page<T.CodRemittance>>("/admin/courier/remittances", q as Query),
-      cancelOrder: (number: string, reason?: string) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, { reason }),
+      cancelOrder: (number: string, reason: T.CancelReason) => post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancel`, reason),
+      decideCancellation: (number: string, decision: "approve" | "reject", note?: string) =>
+        post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cancellation`, { decision, note }),
     },
 
     uploads: {

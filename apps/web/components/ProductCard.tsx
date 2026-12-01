@@ -1,4 +1,5 @@
 "use client";
+import LeapIcon from "@/components/LeapIcon";
 
 import Link from "next/link";
 import type { ProductSummary } from "@looma/api-client";
@@ -30,7 +31,7 @@ export default function ProductCard({ p }: { p: ProductSummary }) {
           <strong>{aed(p.priceFils)}</strong>
           {p.wasPriceFils && <s>{aed(p.wasPriceFils)}</s>}
         </div>
-        <div className="card-meta">{p.express && <span className="express">Express</span>}</div>
+        <div className="card-meta">{p.express && <span className="express"><LeapIcon />Leap</span>}</div>
         {p.sellerCount > 1 && <div className="card-offers muted">{p.sellerCount} sellers</div>}
       </Link>
     </div>

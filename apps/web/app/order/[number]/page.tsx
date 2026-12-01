@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
-import { ApiError, type Order } from "@looma/api-client";
-import { useConfirm } from "@/components/ConfirmDialog";
+import { ApiError, type CancelReason, type Order } from "@looma/api-client";
+import CancelReasonDialog from "@/components/CancelReasonDialog";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
@@ -36,8 +36,7 @@ function OrderView({ number }: { number: string }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const ask = useConfirm();
+  const [cancelOpen, setCancelOpen] = useState(false);
   const online = order?.paymentMethod === "CARD" || order?.paymentMethod === "UPI";
   const awaitingPayment = order?.status === "PENDING_PAYMENT";
 
@@ -56,18 +55,14 @@ function OrderView({ number }: { number: string }) {
     };
   }, [number]);
 
-  const cancel = useCallback(async () => {
-    if (!(await ask({ title: "Cancel this order?", message: online && !awaitingPayment ? "We will refund the full amount to the payment method you used. The items go back on the shelf." : "You will not be charged. The items go back on the shelf.", confirmLabel: "Yes, cancel order", cancelLabel: "Keep my order", danger: true }))) return;
-    setBusy(true);
-    try {
-      setOrder(await api().orders.cancel(number));
+  const submitCancel = useCallback(
+    async (reason: CancelReason) => {
+      setOrder(await api().orders.cancel(number, reason));
       setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [number, ask, online, awaitingPayment]);
+      setCancelOpen(false);
+    },
+    [number],
+  );
 
   if (missing)
     return (
@@ -81,7 +76,8 @@ function OrderView({ number }: { number: string }) {
   const placed = order.status !== "CANCELLED" && order.status !== "PENDING_PAYMENT";
   // The "thanks" welcome is for a fresh order; later visits just show where it is.
   const justPlaced = order.status === "PLACED";
-  const canCancel = awaitingPayment || (order.status === "PLACED" && order.parcels.every((p) => p.status === "PENDING"));
+  const cancelRequested = order.cancellation?.status === "REQUESTED";
+  const canCancel = awaitingPayment || (order.status === "PLACED" && !cancelRequested && order.parcels.every((p) => p.status === "PENDING"));
   const a = order.address;
   return (
     <div className="container section narrow">
@@ -89,7 +85,7 @@ function OrderView({ number }: { number: string }) {
         {placed && <div className="check-circle">✓</div>}
         <h1>{justPlaced ? "Thanks, your order is placed" : (STATUS_TEXT[order.status] ?? order.status)}</h1>
         <p className="muted">
-          Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : `${awaitingPayment ? "Pay by" : "Paid by"} ${order.paymentMethod === "UPI" ? "UPI" : "card"}`} · {STATUS_TEXT[order.status] ?? order.status}
+          Order {order.number} · {order.paymentMethod === "CASH_ON_DELIVERY" ? "Pay with cash on delivery" : awaitingPayment ? `Pay by ${order.paymentMethod === "UPI" ? "UPI" : "card"}` : order.status === "CANCELLED" ? (order.paymentMethod === "UPI" ? "UPI" : "Card") : `Paid by ${order.paymentMethod === "UPI" ? "UPI" : "card"}`} · {STATUS_TEXT[order.status] ?? order.status}
         </p>
       </div>
       {error && <div className="error">{error}</div>}
@@ -102,6 +98,22 @@ function OrderView({ number }: { number: string }) {
       {order.underReview && (
         <div className="notice" style={{ marginBottom: 16 }}>
           We are doing a quick check on this order before we prepare it. This usually takes a few hours, and we will message you when it moves on. You can cancel it any time before it ships.
+        </div>
+      )}
+      {cancelRequested && order.cancellation && (
+        <div className="notice" style={{ marginBottom: 16 }}>
+          <strong>Cancellation requested.</strong> You asked to cancel this order ({order.cancellation.issue}). We have paused it while Athleap reviews your request, and we will message you with the answer.
+          {online && " If it is approved, the full amount is refunded to the payment method you used."}
+        </div>
+      )}
+      {order.cancellation?.status === "REJECTED" && (
+        <div className="notice" style={{ marginBottom: 16 }}>
+          <strong>Your cancellation request was declined.</strong> {order.cancellation.decisionNote ?? "The order is going ahead."}
+        </div>
+      )}
+      {order.status === "CANCELLED" && order.cancellation && (
+        <div className="notice" style={{ marginBottom: 16 }}>
+          <strong>Reason:</strong> {order.cancellation.category ? `${order.cancellation.category}, ${order.cancellation.issue}. ` : ""}{order.cancellation.description}
         </div>
       )}
       <div className="panel">
@@ -135,8 +147,21 @@ function OrderView({ number }: { number: string }) {
       <ReturnPanel order={order} onChanged={() => void api().orders.get(number).then(setOrder).catch(() => undefined)} />
       <div className="row-between wrap" style={{ marginTop: 16 }}>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>
-        {canCancel && <button className="btn btn-ghost" onClick={cancel} disabled={busy}>Cancel order</button>}
+        {canCancel && <button className="btn btn-ghost" onClick={() => setCancelOpen(true)}>{awaitingPayment ? "Cancel order" : "Request cancellation"}</button>}
       </div>
+      <CancelReasonDialog
+        open={cancelOpen}
+        audience="customer"
+        title={awaitingPayment ? "Cancel this order?" : "Request to cancel this order"}
+        intro={
+          awaitingPayment
+            ? "You will not be charged. The items go back on the shelf."
+            : "Tell us why. Athleap reviews every cancellation: we pause your order while we look, and you will get a message with our answer."
+        }
+        confirmLabel={awaitingPayment ? "Cancel order" : "Send request"}
+        onSubmit={submitCancel}
+        onClose={() => setCancelOpen(false)}
+      />
     </div>
   );
 }

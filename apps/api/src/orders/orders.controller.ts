@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { AuthGuard, AuthUser, CurrentUser } from "../auth/auth.guard";
 import { parseOrThrow } from "../catalog/catalog.dto";
-import { checkoutBody, listOrdersQuery } from "./orders.dto";
+import { cancelReasonBody, checkoutBody, listOrdersQuery } from "./orders.dto";
 import { OrdersService } from "./orders.service";
 
 @Controller("orders")
@@ -28,7 +28,7 @@ export class OrdersController {
 
   @Post(":number/cancel")
   @HttpCode(200)
-  cancel(@CurrentUser() user: AuthUser, @Param("number") number: string) {
-    return this.orders.cancel(user.id, number);
+  cancel(@CurrentUser() user: AuthUser, @Param("number") number: string, @Body() body: unknown) {
+    return this.orders.cancel(user.id, number, parseOrThrow(cancelReasonBody, body));
   }
 }

@@ -22,7 +22,11 @@ export interface Rendered {
   long: string;
 }
 
-const aed = (fils: number) => `AED ${(fils / 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+/** Whole dirhams have no decimals ("AED 250"); anything else has two ("AED 422.10"). */
+const aed = (fils: number) => {
+  const d = fils % 100 === 0 ? 0 : 2;
+  return `AED ${(fils / 100).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const withNote = (text: string, note: string | null) => (note ? `${text} ${note}` : text);
 

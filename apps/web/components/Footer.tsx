@@ -32,8 +32,8 @@ export default function Footer({ categories }: { categories: Category[] }) {
           <Link href="/wishlist">Wishlist</Link>
         </div>
       </div>
-      <div className="container footer-bottom muted">
-        © 2026 Athleap. All rights reserved.
+      <div className="container">
+        <div className="footer-bottom muted">© 2026 Athleap. All rights reserved.</div>
       </div>
     </footer>
   );

@@ -144,7 +144,7 @@ export interface CartLine {
   lineTotalFils: number;
   express: boolean;
   seller: { slug: string; name: string; isLooma: boolean };
-  product: { slug: string; title: string; brand: string; colour: string; size: string; image: string | null };
+  product: { slug: string; title: string; brand: string; category: string; colour: string; size: string; image: string | null };
 }
 
 export interface Cart {
@@ -191,11 +191,40 @@ export interface NewAddress {
   isDefault?: boolean;
 }
 
+/** Why an order is being cancelled. Customers and staff choose from different lists: see cancelReasonsFor in @looma/shared. */
+export interface CancelReason {
+  category: string;
+  issue: string;
+  description: string;
+}
+
+export interface OrderCancellation {
+  /** REQUESTED = a customer asked and staff have not decided yet. */
+  status: "REQUESTED" | "APPROVED" | "REJECTED";
+  source: "CUSTOMER" | "ADMIN";
+  /** Empty when staff cancelled: their category and issue are internal. */
+  category: string | null;
+  issue: string | null;
+  description: string;
+  decisionNote: string | null;
+  requestedAt: string;
+  decidedAt: string | null;
+}
+
+export interface AccountSummary {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  role: string;
+}
+
 export interface Order {
   number: string;
   status: string;
   paymentMethod: PaymentMethod;
   subtotalFils: number;
+  cancellation?: OrderCancellation | null;
   discountFils: number;
   /** The coupon that gave the discount, if any. */
   couponCode?: string | null;
@@ -321,7 +350,7 @@ export type OrderStatus =
 export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
 export interface AdminStats {
-  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number; courierAttention: number };
+  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number; courierAttention: number; cancelRequests: number };
   orders: Partial<Record<OrderStatus, number>>;
   ordersToday: number;
   salesFils: number;
@@ -369,6 +398,7 @@ export interface AdminOrderSummary {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   riskStatus: RiskStatus;
+  cancelRequested: boolean;
   totalFils: number;
   createdAt: string;
   customer: { name: string; phone: string; emirate: string };
@@ -388,6 +418,8 @@ export interface BlockListEntry {
 
 export interface Coupon {
   id: string;
+  /** Every order that ever used this coupon, cancelled ones included. Coupons with orders cannot be deleted. */
+  orderCount: number;
   code: string;
   description: string | null;
   type: "PERCENT" | "FIXED";
@@ -585,7 +617,9 @@ export interface OrderTracking {
 
 export interface AdminOrder extends Omit<Order, "parcels"> {
   risk: { status: RiskStatus; reasons: { code: string; label: string }[] };
-  customer: { name: string | null; phone: string; email: string | null };
+  customer: { id: string; name: string | null; phone: string; email: string | null };
+  /** Who asked for the cancellation and who decided it, with their account details. */
+  cancellation: (Omit<OrderCancellation, "category" | "issue"> & { category: string; issue: string; requestedBy: AccountSummary; decidedBy: AccountSummary | null }) | null;
   payments: { method: PaymentMethod; status: string; amountFils: number }[];
   parcels: (Order["parcels"][number] & { id: string; shipment: Shipment | null })[];
 }

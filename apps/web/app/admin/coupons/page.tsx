@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Coupon, CouponInput } from "@looma/api-client";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
-import { aedExact } from "@/lib/format";
+import { aedText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { dateTime, useLoad } from "../ui";
 
@@ -15,10 +15,10 @@ const iso = (v: string) => (v ? new Date(v).toISOString() : null);
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 function describe(c: Coupon) {
-  const off = c.type === "PERCENT" ? `${c.value}% off` : `${aedExact(c.value)} off`;
+  const off = c.type === "PERCENT" ? `${c.value}% off` : `${aedText(c.value)} off`;
   const parts = [off];
-  if (c.type === "PERCENT" && c.maxDiscountFils) parts.push(`up to ${aedExact(c.maxDiscountFils)}`);
-  if (c.minSubtotalFils) parts.push(`min ${aedExact(c.minSubtotalFils)}`);
+  if (c.type === "PERCENT" && c.maxDiscountFils) parts.push(`up to ${aedText(c.maxDiscountFils)}`);
+  if (c.minSubtotalFils) parts.push(`min ${aedText(c.minSubtotalFils)}`);
   return parts.join(" · ");
 }
 
@@ -86,7 +86,7 @@ export default function AdminCouponsPage() {
               <option value="FIXED">Fixed amount off (AED)</option>
             </select>
           </label>
-          <label>{form.type === "PERCENT" ? "Percent (1 to 100)" : "Amount (AED)"}<input type="number" min="0.01" step={form.type === "PERCENT" ? "1" : "0.01"} value={form.value} onChange={set("value")} required /></label>
+          <label>{form.type === "PERCENT" ? "Percent (1 to 100)" : "Amount (AED)"}<input type="number" min={form.type === "PERCENT" ? "1" : "0.01"} max={form.type === "PERCENT" ? "100" : undefined} step={form.type === "PERCENT" ? "1" : "0.01"} value={form.value} onChange={set("value")} required /></label>
           {form.type === "PERCENT" && <label>Most it can take off, AED (optional)<input type="number" min="0.01" step="0.01" value={form.maxDiscount} onChange={set("maxDiscount")} /></label>}
           <label>Minimum items total, AED (optional)<input type="number" min="0.01" step="0.01" value={form.minSubtotal} onChange={set("minSubtotal")} /></label>
           <label>Total uses allowed (optional)<input type="number" min="1" step="1" value={form.maxUses} onChange={set("maxUses")} /></label>
@@ -110,20 +110,24 @@ export default function AdminCouponsPage() {
               <tr key={c.id}>
                 <td><strong>{c.code}</strong>{c.description && <div className="muted small">{c.description}</div>}</td>
                 <td className="small">{describe(c)}</td>
-                <td className="small">{c.usedCount}{c.maxUses !== null ? ` / ${c.maxUses}` : ""}{c.perUserLimit ? <div className="muted">{c.perUserLimit} per customer</div> : null}</td>
+                <td className="small">{c.usedCount}{c.maxUses !== null ? ` / ${c.maxUses}` : ""}{c.orderCount > c.usedCount ? <div className="muted">{c.orderCount} orders in total, incl. cancelled</div> : null}{c.perUserLimit ? <div className="muted">{c.perUserLimit} per customer</div> : null}</td>
                 <td className="small">{c.startsAt ? dateTime(c.startsAt) : "Now"} to {c.endsAt ? dateTime(c.endsAt) : "no end"}</td>
                 <td><span className={"tag" + (state(c) === "Live" ? " tag-new" : "")}>{state(c)}</span></td>
                 <td className="small">
                   <button className="link-btn" disabled={busy} onClick={() => run(() => api().admin.updateCoupon(c.id, { isActive: !c.isActive }))}>{c.isActive ? "Switch off" : "Switch on"}</button>{" "}
-                  <button
-                    className="link-btn"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (await ask({ title: `Delete ${c.code}?`, message: "Coupons that were used on orders cannot be deleted; switch them off instead.", confirmLabel: "Delete", danger: true })) void run(() => api().admin.deleteCoupon(c.id));
-                    }}
-                  >
-                    Delete
-                  </button>
+                  {c.orderCount === 0 ? (
+                    <button
+                      className="link-btn"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (await ask({ title: `Delete ${c.code}?`, message: "This cannot be undone.", confirmLabel: "Delete", danger: true })) void run(() => api().admin.deleteCoupon(c.id));
+                      }}
+                    >
+                      Delete
+                    </button>
+                  ) : (
+                    <span className="muted" title="Orders used this coupon, so it is kept for the records. Switch it off instead.">Kept for records</span>
+                  )}
                 </td>
               </tr>
             ))}

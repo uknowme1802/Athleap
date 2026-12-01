@@ -1,7 +1,8 @@
-/** Fils (integer, 100 per dirham) to a display string: 24950 gives "AED 249.5", 25000 gives "AED 250". */
+/** Fils (integer, 100 per dirham) to a display string: whole dirhams drop the decimals ("AED 250"), anything else shows two ("AED 249.50"). */
 export function aed(fils: number): string {
   const dirhams = fils / 100;
-  return "AED " + dirhams.toLocaleString("en-AE", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const decimals = fils % 100 === 0 ? 0 : 2;
+  return "AED " + dirhams.toLocaleString("en-AE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 /** Same, but always two decimals, for statements and payments where cents matter: 50830 gives "AED 508.30". */

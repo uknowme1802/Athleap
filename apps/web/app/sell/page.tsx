@@ -477,7 +477,7 @@ function AddListing({ onAdded }: { onAdded: () => void }) {
           <label>Price (<Dirham />, including VAT)<input name="price" type="number" min={1} step="0.01" required /></label>
           <label>Original price (<Dirham />, if on sale)<input name="was" type="number" min={1} step="0.01" /></label>
           <label>Units in stock<input name="stock" type="number" min={0} step={1} required /></label>
-          <label className="check"><input name="express" type="checkbox" /> <span>I can deliver next day (express)</span></label>
+          <label className="check"><input name="express" type="checkbox" /> <span>I can deliver next day (Leap)</span></label>
           <p className="muted small span2">New listings are checked by the Athleap team for authenticity before they go live.</p>
           <div className="row-between span2">
             <button type="button" className="link-btn" onClick={() => setPicked(null)}>← Choose a different item</button>

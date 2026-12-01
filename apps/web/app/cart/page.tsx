@@ -33,7 +33,7 @@ export default function CartPage() {
 
   return (
     <div className="container section">
-      <h1>Cart <span className="muted">({cart.itemCount} items)</span></h1>
+      <h1>Cart <span className="muted">({cart.itemCount} {cart.itemCount === 1 ? "item" : "items"})</span></h1>
       {error && <div className="error">{error}</div>}
       {cart.hasIssues && (
         <div className="notice">Some items changed since you added them. Update or remove the highlighted ones to continue.</div>
@@ -43,14 +43,14 @@ export default function CartPage() {
           {cart.lines.map((l) => (
             <div className="cart-line" key={l.offerId}>
               <Link href={`/product/${l.product.slug}`} className="cart-img">
-                <ProductImage images={l.product.image ? [l.product.image] : []} category={null} colour={l.product.colour} label={l.product.title} />
+                <ProductImage images={l.product.image ? [l.product.image] : []} category={l.product.category} colour={l.product.colour} label={l.product.title} />
               </Link>
               <div className="grow">
                 <div className="card-brand">{l.product.brand}</div>
                 <Link href={`/product/${l.product.slug}`} className="card-name">{l.product.title}</Link>
                 <div className="muted small">Size {l.product.size} · {l.product.colour}</div>
                 <div className="muted small">
-                  Sold by {l.seller.isLooma ? "Athleap" : l.seller.name} · {l.express ? "Express, get it tomorrow" : "Delivery in 2–4 days"}
+                  Sold by {l.seller.isLooma ? "Athleap" : l.seller.name} · {l.express ? "Leap, get it tomorrow" : "Delivery in 2–4 days"}
                 </div>
                 {l.issue === "UNAVAILABLE" && <div className="warn small">No longer available. Remove it to continue.</div>}
                 {l.issue === "LOW_STOCK" && <div className="warn small">Only {l.available} left. Lower the quantity to continue.</div>}

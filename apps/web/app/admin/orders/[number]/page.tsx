@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { use, useState } from "react";
-import type { AdminOrder, CourierRate, ParcelUpdate, Shipment, ShipmentStatus } from "@looma/api-client";
+import type { AccountSummary, AdminOrder, CourierRate, ParcelUpdate, Shipment, ShipmentStatus } from "@looma/api-client";
+import CancelReasonDialog from "@/components/CancelReasonDialog";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
@@ -33,8 +34,8 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
 
+  const [cancelOpen, setCancelOpen] = useState(false);
   const canCancel =
-    order.paymentMethod === "CASH_ON_DELIVERY" &&
     ["PLACED", "CONFIRMED"].includes(order.status) &&
     order.parcels.every((p) => p.status !== "SHIPPED" && p.status !== "DELIVERED");
 
@@ -60,30 +61,40 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
           <p className="muted small">Placed {dateTime(order.placedAt ?? order.createdAt)} · <Link href={`/admin/invoices?q=${order.number}`}>Invoices</Link></p>
         </div>
         {canCancel && (
-          <div className="row-between" style={{ gap: 8 }}>
-            <input
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Reason (optional)"
-              aria-label="Cancellation reason"
-              style={{ padding: "10px 12px", borderRadius: 10, border: "1.5px solid var(--line)" }}
-            />
-            <button
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={async () => { if (await ask({ title: `Cancel order ${order.number}?`, message: "The items go back in stock and the customer is told.", confirmLabel: "Cancel order", cancelLabel: "Keep order", danger: true })) run(() => api().admin.cancelOrder(order.number, reason || undefined)); }}
-            >
-              Cancel order
-            </button>
-          </div>
+          <button className="btn btn-ghost" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel order</button>
         )}
       </div>
       {msg && <div className="error">{msg}</div>}
 
-      {order.risk.status === "REVIEW" && (
+      {order.cancellation?.status === "REQUESTED" && (
+        <div className="panel" style={{ marginTop: 12, borderColor: "var(--sale)" }}>
+          <h3>Customer asked to cancel</h3>
+          <CancellationDetails order={order} />
+          <p className="muted small">The order is paused: no parcel can move until you decide. Approving cancels it, restocks the items{order.payments.some((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID") ? " and refunds the payment in full" : ""}.</p>
+          <div className="row-between wrap" style={{ gap: 8, justifyContent: "flex-start" }}>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Note to keep (optional)" aria-label="Decision note" style={{ padding: "10px 12px", border: "1.5px solid var(--line)" }} />
+            <button
+              className="btn btn-danger"
+              disabled={busy}
+              onClick={async () => { if (await ask({ title: `Approve the cancellation of ${order.number}?`, message: "The order is cancelled and the customer is told.", confirmLabel: "Approve and cancel", danger: true })) run(() => api().admin.decideCancellation(order.number, "approve", reason || undefined)); }}
+            >
+              Approve cancellation
+            </button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api().admin.decideCancellation(order.number, "reject", reason || undefined))}>Decline, keep the order</button>
+          </div>
+        </div>
+      )}
+      {order.cancellation && order.cancellation.status !== "REQUESTED" && (
+        <div className="panel" style={{ marginTop: 12 }}>
+          <h3>{order.cancellation.status === "APPROVED" ? "Cancelled" : "Cancellation request declined"}</h3>
+          <CancellationDetails order={order} />
+        </div>
+      )}
+
+      {order.risk.status === "REVIEW" && order.status === "PLACED" && (
         <div className="panel" style={{ marginTop: 12, borderColor: "var(--sale)" }}>
           <h3>Held for a fraud check</h3>
-          <ul className="ticks">{order.risk.reasons.map((r) => <li key={r.code}>{r.label}</li>)}</ul>
+          <ul className="plain-list">{order.risk.reasons.map((r) => <li key={r.code}>{r.label}</li>)}</ul>
           <p className="muted small">Nothing can be prepared and the sellers have not been told. Check the customer, then decide.</p>
           <div className="row-between wrap" style={{ gap: 8, justifyContent: "flex-start" }}>
             <input
@@ -128,12 +139,11 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
           <h3>Payment</h3>
           <p>
             {order.paymentMethod === "CASH_ON_DELIVERY" ? "Cash on delivery" : (order.paymentMethod === "UPI" ? "UPI" : humanise(order.paymentMethod))}
-            {order.payments.map((p, i) => <span key={i}> · <StatusTag status={p.status} /></span>)}
+            {order.payments.map((p, i) => <span key={i}> · <StatusTag status={order.status === "CANCELLED" && p.status === "FAILED" ? "NOT_COLLECTED" : p.status} /></span>)}
           </p>
           <table className="table"><tbody>
             <tr><td>Subtotal</td><td>{aed(order.subtotalFils)}</td></tr>
-            {order.discountFils > 0 && <tr><td>Discount</td><td>−{aed(order.discountFils)}</td></tr>}
-            {order.discountFils > 0 && <tr><td>Coupon{order.couponCode ? ` ${order.couponCode}` : ""}</td><td>−{aed(order.discountFils)}</td></tr>}
+            {order.discountFils > 0 && <tr><td>Discount{order.couponCode ? ` (coupon ${order.couponCode})` : ""}</td><td>−{aed(order.discountFils)}</td></tr>}
             <tr><td>Delivery</td><td>{order.deliveryFeeFils ? aed(order.deliveryFeeFils) : "Free"}</td></tr>
             {order.codFeeFils > 0 && <tr><td>Cash on delivery fee</td><td>{aed(order.codFeeFils)}</td></tr>}
             <tr><td><strong>Total</strong></td><td><strong>{aed(order.totalFils)}</strong></td></tr>
@@ -144,7 +154,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
 
       <h3>Parcels</h3>
       {order.parcels.map((p) => (
-        <Parcel key={p.id} parcel={p} orderOpen={["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED"].includes(order.status)} busy={busy}
+        <Parcel key={p.id} parcel={p} orderOpen={["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED"].includes(order.status) && order.cancellation?.status !== "REQUESTED"} busy={busy}
           onMove={(update) => run(() => api().admin.updateParcel(order.number, p.id, update))}
           onBook={(service) => run(() => api().admin.bookCourier(order.number, p.id, service))}
           onSimulate={(status) => run(() => api().admin.simulateShipment(p.shipment!.id, status))}
@@ -157,6 +167,52 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
           <li key={i}><strong>{humanise(h.status)}</strong> · {dateTime(h.at)}{h.note ? <span className="muted"> — {h.note}</span> : null}</li>
         ))}
       </ul>
+      <CancelReasonDialog
+        open={cancelOpen}
+        audience="staff"
+        title={`Cancel order ${order.number}?`}
+        intro="The items go back in stock, an online payment is refunded in full, and the customer is told the reason you give."
+        confirmLabel="Cancel order"
+        onSubmit={async (r) => { await api().admin.cancelOrder(order.number, r); setCancelOpen(false); onChange(); }}
+        onClose={() => setCancelOpen(false)}
+      />
+    </>
+  );
+}
+
+function Account({ label, a }: { label: string; a: AccountSummary | null }) {
+  if (!a) return null;
+  return (
+    <div>
+      <strong>{label}</strong>
+      <div className="small">
+        {a.name ?? "No name"} <span className="tag">{a.role === "ADMIN" ? "Admin" : "Customer"}</span>
+        <br />
+        <span className="muted">ID {a.id}</span>
+        <br />
+        <span className="muted">{a.phone}{a.email ? ` · ${a.email}` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+/** What was given as the reason, and the accounts involved: who asked, who decided, and whose order it is. */
+function CancellationDetails({ order }: { order: AdminOrder }) {
+  const c = order.cancellation!;
+  const staffCancelled = c.source === "ADMIN";
+  return (
+    <>
+      <p className="small" style={{ margin: 0 }}>
+        <strong>{c.category}: {c.issue}</strong><br />
+        {c.description}
+        {c.decisionNote && <><br /><span className="muted">Staff note: {c.decisionNote}</span></>}
+        <br /><span className="muted">{staffCancelled ? "Cancelled by Athleap staff" : "Requested by the customer"} · {dateTime(c.requestedAt)}{c.decidedAt ? ` · decided ${dateTime(c.decidedAt)}` : ""}</span>
+      </p>
+      <div className="form-grid" style={{ alignItems: "start" }}>
+        {staffCancelled ? <Account label="Cancelled by (admin)" a={c.requestedBy} /> : <Account label="Requested by (customer)" a={c.requestedBy} />}
+        {c.decidedBy && !staffCancelled && <Account label={c.status === "APPROVED" ? "Approved by (admin)" : "Declined by (admin)"} a={c.decidedBy} />}
+        <Account label="Order belongs to (customer)" a={{ ...order.customer, role: "CUSTOMER" }} />
+      </div>
     </>
   );
 }
@@ -193,7 +249,7 @@ function Parcel({
         <table className="table">
           <tbody>
             {p.items.map((i) => (
-              <tr key={i.offerId}><td>{i.title}</td><td>× {i.quantity}</td><td>{aed(i.lineTotalFils)}</td></tr>
+              <tr key={i.offerId}><td className="wrap">{i.title}</td><td>× {i.quantity}</td><td>{aed(i.lineTotalFils)}</td></tr>
             ))}
           </tbody>
         </table>
@@ -284,7 +340,7 @@ function CourierBooking({ parcelId, busy, onBook }: { parcelId: string; busy: bo
           {data.rates.map((r) => (
             <label key={r.service} className="check">
               <input type="radio" name={`svc-${parcelId}`} checked={service === r.service} onChange={() => setService(r.service)} />
-              {humanise(r.service)} · {r.etaDays === 1 ? "next day" : `about ${r.etaDays} days`} · courier charge {aed(r.feeFils)}
+              {r.service === "EXPRESS" ? "Leap" : "Standard"} · {r.etaDays === 1 ? "next day" : `about ${r.etaDays} days`} · courier charge {aed(r.feeFils)}
             </label>
           ))}
           <div><button className="btn btn-primary" disabled={busy} onClick={() => onBook(service)}>Book and mark shipped</button></div>

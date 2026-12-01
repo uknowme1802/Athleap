@@ -139,7 +139,9 @@ describe.skipIf(!process.env.DATABASE_URL)("coupons and banners", () => {
     await request(t.http).post("/orders").set(other.auth).send({ addressId: other.addressId, paymentMethod: "CASH_ON_DELIVERY", couponCode: code }).expect(400);
 
     // Cancelling the order frees the use.
-    await request(t.http).post(`/orders/${placed.body.number}/cancel`).set(u.auth).expect(200);
+    await request(t.http).post(`/orders/${placed.body.number}/cancel`).set(u.auth).send({ category: "Changed my mind", issue: "No longer need it", description: "Not needed any more" }).expect(200);
+    expect((await db.coupon.findUniqueOrThrow({ where: { id } })).usedCount).toBe(1); // still counted while staff decide
+    await request(t.http).post(`/admin/orders/${placed.body.number}/cancellation`).set(admin.auth).send({ decision: "approve" }).expect(200);
     expect((await db.coupon.findUniqueOrThrow({ where: { id } })).usedCount).toBe(0);
     await request(t.http).post("/coupons/check").set(other.auth).send({ code }).expect(200);
   });

@@ -42,8 +42,10 @@ export const createCouponBody = couponFields.extend({ code });
 export const updateCouponBody = couponFields.partial();
 export const checkCouponBody = z.object({ code: z.string().trim().min(1).max(40) });
 
-export function couponView(c: Coupon) {
+/** `orderCount` is every order that ever used the coupon, cancelled ones included: those keep it from being deleted. */
+export function couponView(c: Coupon, orderCount = 0) {
   return {
+    orderCount,
     id: c.id,
     code: c.code,
     description: c.description,
@@ -117,8 +119,8 @@ export class CouponsService {
   // ───────────────────────────── admin side ─────────────────────────────
 
   async list() {
-    const rows = await this.db.coupon.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
-    return rows.map(couponView);
+    const rows = await this.db.coupon.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: { _count: { select: { orders: true } } } });
+    return rows.map((c) => couponView(c, c._count.orders));
   }
 
   async create(adminId: string, input: z.infer<typeof createCouponBody>) {

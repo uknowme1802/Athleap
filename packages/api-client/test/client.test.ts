@@ -28,7 +28,7 @@ describe("query strings", () => {
 
 describe("money", () => {
   it("formats fils as dirhams", () => {
-    expect(aed(24950)).toBe("AED 249.5");
+    expect(aed(24950)).toBe("AED 249.50");
     expect(aed(25000)).toBe("AED 250");
     expect(aed(125_000)).toBe("AED 1,250");
   });

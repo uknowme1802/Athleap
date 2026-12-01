@@ -94,7 +94,7 @@ export default function AdminBannersPage() {
                 <td className="small">{b.placement === "HERO" ? "Big banner" : "Announcement bar"}</td>
                 <td className="small">{b.sortOrder}</td>
                 <td className="small">{b.startsAt ? dateTime(b.startsAt) : "Now"} to {b.endsAt ? dateTime(b.endsAt) : "no end"}</td>
-                <td><span className={"tag" + (isLive(b) ? " tag-new" : "")}>{!b.isActive ? "Off" : isLive(b) ? "Live" : "Scheduled or ended"}</span></td>
+                <td><span className={"tag" + (isLive(b) ? " tag-new" : "")}>{!b.isActive ? "Off" : isLive(b) ? "Live" : b.startsAt && new Date(b.startsAt).getTime() > Date.now() ? "Scheduled" : "Ended"}</span></td>
                 <td className="small">
                   <button className="link-btn" disabled={busy} onClick={() => run(() => api().admin.updateBanner(b.id, { isActive: !b.isActive }))}>{b.isActive ? "Switch off" : "Switch on"}</button>{" "}
                   <button

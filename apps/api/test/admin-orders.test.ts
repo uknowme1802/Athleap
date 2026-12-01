@@ -26,6 +26,8 @@ describe("orderStatusFromParcels", () => {
   });
 });
 
+const WHY = { category: "Customer request", issue: "Customer asked to cancel", description: "Customer asked by phone" };
+
 describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
   let t: TestApp;
   let app: INestApplication;
@@ -156,17 +158,21 @@ describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
     );
 
     await move(number, a!.id, { status: "DELIVERED" }).expect(409); // nothing left to do
-    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send({}).expect(409);
+    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send(WHY).expect(409);
   });
 
   it("cancels an order that has not shipped and restocks it", async () => {
     const { number, offers } = await codOrder();
     const before = await Promise.all(offers.map((o) => stockOf(o.id)));
+    // Staff pick from the staff list, not the customer one.
+    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send({ category: "Changed my mind", issue: "No longer need it", description: "Customer wording" }).expect(400);
     const cancelled = await request(t.http)
       .post(`/admin/orders/${number}/cancel`)
       .set(admin.auth)
-      .send({ reason: "Customer asked by phone" })
+      .send(WHY)
       .expect(200);
+    expect(cancelled.body.cancellation).toMatchObject({ status: "APPROVED", source: "ADMIN", category: "Customer request", requestedBy: { id: admin.userId }, decidedBy: { id: admin.userId } });
+    expect(cancelled.body.customer.id).toBeTruthy();
     expect(cancelled.body.status).toBe("CANCELLED");
     expect(cancelled.body.parcels.every((p: { status: string }) => p.status === "CANCELLED")).toBe(true);
     expect(cancelled.body.payments[0].status).toBe("FAILED");
@@ -174,7 +180,7 @@ describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
     const after = await Promise.all(offers.map((o) => stockOf(o.id)));
     after.forEach((s, i) => expect(s).toBe(before[i]! + 1));
 
-    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send({}).expect(409); // already cancelled
+    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send(WHY).expect(409); // already cancelled
     const [a] = cancelled.body.parcels as { id: string }[];
     await move(number, a!.id, { status: "ACCEPTED" }).expect(409);
   });
@@ -184,7 +190,7 @@ describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
     const [a] = (await getOrder(number)).parcels as { id: string }[];
     for (const s of ["ACCEPTED", "PACKED"]) await move(number, a!.id, { status: s }).expect(200);
     await move(number, a!.id, { status: "SHIPPED", carrier: "Aramex" }).expect(200);
-    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send({}).expect(409);
+    await request(t.http).post(`/admin/orders/${number}/cancel`).set(admin.auth).send(WHY).expect(409);
   });
 
   it("reports what needs attention", async () => {
@@ -197,6 +203,7 @@ describe.skipIf(!process.env.DATABASE_URL)("admin orders", () => {
       returns: expect.any(Number),
       heldOrders: expect.any(Number),
       courierAttention: expect.any(Number),
+      cancelRequests: expect.any(Number),
     });
     expect(res.body.orders.PLACED).toBeGreaterThanOrEqual(1);
     expect(res.body.ordersToday).toBeGreaterThanOrEqual(1);

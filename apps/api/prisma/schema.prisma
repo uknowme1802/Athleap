@@ -159,16 +159,18 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  addresses     Address[]
-  sellerStaff   SellerStaff[]
-  cart          Cart?
-  wishlist      WishlistItem[]
-  orders        Order[]
-  reviews       Review[]
-  notifications Notification[]
-  auditLogs     AuditLog[]
-  returns       Return[]
-  refreshTokens RefreshToken[]
+  addresses              Address[]
+  sellerStaff            SellerStaff[]
+  cart                   Cart?
+  wishlist               WishlistItem[]
+  orders                 Order[]
+  reviews                Review[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  cancellationsRequested OrderCancellation[] @relation("CancellationRequestedBy")
+  cancellationsDecided   OrderCancellation[] @relation("CancellationDecidedBy")
+  returns                Return[]
+  refreshTokens          RefreshToken[]
 }
 
 /// Long-lived sign-in token, stored hashed and rotated on every use. Reusing a revoked token
@@ -406,21 +408,21 @@ model WishlistItem {
 // ───────────────────────── orders ─────────────────────────
 
 model Coupon {
-  id               String       @id @default(cuid())
-  code             String       @unique // stored upper-case
-  description      String?
-  type             DiscountType
-  value            Int // percent (1-100) or fils
+  id              String       @id @default(cuid())
+  code            String       @unique // stored upper-case
+  description     String?
+  type            DiscountType
+  value           Int // percent (1-100) or fils
   /// For percent coupons: the most the discount can come to.
-  maxDiscountFils  Int?
-  minSubtotalFils  Int?
-  maxUses          Int?
-  perUserLimit     Int?
-  usedCount        Int          @default(0)
-  startsAt         DateTime?
-  endsAt           DateTime?
-  isActive         Boolean      @default(true)
-  createdAt        DateTime     @default(now())
+  maxDiscountFils Int?
+  minSubtotalFils Int?
+  maxUses         Int?
+  perUserLimit    Int?
+  usedCount       Int          @default(0)
+  startsAt        DateTime?
+  endsAt          DateTime?
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
 
   orders      Order[]
   redemptions CouponRedemption[]
@@ -441,19 +443,19 @@ model CouponRedemption {
 
 /// Content blocks shown on the home page, managed by staff.
 model Banner {
-  id        String         @id @default(cuid())
+  id        String          @id @default(cuid())
   title     String
   subtitle  String?
   imageUrl  String?
   linkUrl   String?
   linkLabel String?
   placement BannerPlacement @default(HERO)
-  sortOrder Int            @default(0)
-  isActive  Boolean        @default(true)
+  sortOrder Int             @default(0)
+  isActive  Boolean         @default(true)
   startsAt  DateTime?
   endsAt    DateTime?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 
   @@index([placement, isActive])
 }
@@ -492,6 +494,7 @@ model Order {
   history      OrderStatusHistory[]
   reservations StockReservation[]
   invoices     TaxInvoice[]
+  cancellation OrderCancellation?
 
   @@index([userId, createdAt])
   @@index([status])
@@ -512,9 +515,9 @@ model SubOrder {
   deliveredAt    DateTime?
   payoutId       String?
 
-  order   Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  seller  Seller      @relation(fields: [sellerId], references: [id])
-  payout  Payout?     @relation(fields: [payoutId], references: [id])
+  order    Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller   Seller      @relation(fields: [sellerId], references: [id])
+  payout   Payout?     @relation(fields: [payoutId], references: [id])
   items    OrderItem[]
   returns  Return[]
   shipment Shipment?
@@ -567,18 +570,18 @@ model StockReservation {
 // ───────────────────────── payments, returns, payouts ─────────────────────────
 
 model Payment {
-  id         String        @id @default(cuid())
-  orderId    String
-  method     PaymentMethod
-  status     PaymentStatus @default(PENDING)
-  amountFils Int
-  gateway    String? // e.g. checkout.com, telr, stripe
-  gatewayRef String?
+  id            String        @id @default(cuid())
+  orderId       String
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amountFils    Int
+  gateway       String? // e.g. checkout.com, telr, stripe
+  gatewayRef    String?
   cardBrand     String?
   cardLast4     String?
   failureReason String? // why the last attempt failed, shown to the customer
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   order   Order    @relation(fields: [orderId], references: [id])
   refunds Refund[]
@@ -765,9 +768,8 @@ model Payout {
   subOrders SubOrder[]
   returns   Return[]
 
-  @@index([status])
-
   @@unique([sellerId, periodStart, periodEnd])
+  @@index([status])
 }
 
 // ───────────────────────── reviews & audit ─────────────────────────
@@ -883,4 +885,37 @@ model CodRemittance {
   shipments Shipment[]
 
   @@index([courier, createdAt])
+}
+
+enum CancellationSource {
+  CUSTOMER
+  ADMIN
+}
+
+enum CancellationStatus {
+  REQUESTED // a customer asked; waiting for staff
+  APPROVED // the order was cancelled
+  REJECTED // staff kept the order going
+}
+
+/// Why an order was cancelled, and who asked. A customer's request waits here for staff approval.
+model OrderCancellation {
+  id            String             @id @default(cuid())
+  orderId       String             @unique
+  source        CancellationSource
+  status        CancellationStatus
+  category      String
+  issue         String
+  description   String
+  requestedById String
+  decidedById   String?
+  decisionNote  String?
+  decidedAt     DateTime?
+  createdAt     DateTime           @default(now())
+
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("CancellationRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User? @relation("CancellationDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([status])
 }
