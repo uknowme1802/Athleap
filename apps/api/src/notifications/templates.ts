@@ -1,5 +1,9 @@
 /** Every message the platform sends about an order, a return or a payout. English only for now. */
 export type Message =
+  | { name: "COD_CONFIRM"; orderNumber: string; code: string }
+  | { name: "DISPUTE_OPENED"; orderNumber: string; disputeNumber: string }
+  | { name: "DISPUTE_REPLY"; orderNumber: string; disputeNumber: string }
+  | { name: "DISPUTE_RESOLVED"; orderNumber: string; disputeNumber: string; outcome: string; refundFils: number; note: string | null }
   | { name: "ORDER_PLACED"; orderNumber: string; totalFils: number; cod: boolean }
   | { name: "ORDER_SHIPPED"; orderNumber: string; seller: string; carrier: string | null; trackingNumber: string | null }
   | { name: "ORDER_OUT_FOR_DELIVERY"; orderNumber: string; seller: string; cashFils: number | null }
@@ -36,6 +40,37 @@ export function render(m: Message, webUrl: string): Rendered {
   const email = (lines: string[]) => ["Hello,", "", ...lines, "", "Thank you for shopping on Athleap.", "Athleap"].join("\n");
 
   switch (m.name) {
+    case "COD_CONFIRM":
+      return {
+        subject: `Confirm your Athleap order ${m.orderNumber}`,
+        short: `Athleap: your code to confirm cash on delivery order ${m.orderNumber} is ${m.code}. Enter it here: ${order(m.orderNumber)}. We will not prepare the order until it is confirmed. Do not share this code.`,
+        long: email([`Please confirm your cash on delivery order ${m.orderNumber}. Your code is ${m.code}.`, `Enter it here: ${order(m.orderNumber)}`, "We will not prepare your order until it is confirmed. Do not share this code with anyone."]),
+      };
+    case "DISPUTE_OPENED":
+      return {
+        subject: `We received your report about order ${m.orderNumber}`,
+        short: `Athleap: we received your report ${m.disputeNumber} about order ${m.orderNumber}. We will reply soon. ${order(m.orderNumber)}`,
+        long: email([`We received your report ${m.disputeNumber} about order ${m.orderNumber}.`, "Our team will look into it and reply here soon.", order(m.orderNumber)]),
+      };
+    case "DISPUTE_REPLY":
+      return {
+        subject: `Athleap replied about order ${m.orderNumber}`,
+        short: `Athleap: we replied to your report ${m.disputeNumber} about order ${m.orderNumber}. ${order(m.orderNumber)}`,
+        long: email([`We replied to your report ${m.disputeNumber} about order ${m.orderNumber}.`, `Read it here: ${order(m.orderNumber)}`]),
+      };
+    case "DISPUTE_RESOLVED": {
+      const what =
+        m.outcome === "REFUND" || m.outcome === "PARTIAL_REFUND"
+          ? `We are refunding ${aed(m.refundFils)} to you.`
+          : m.outcome === "REPLACEMENT"
+            ? "We will send you a replacement."
+            : "We could not take further action on this one.";
+      return {
+        subject: `Your report ${m.disputeNumber} about order ${m.orderNumber} is resolved`,
+        short: `Athleap: your report ${m.disputeNumber} about order ${m.orderNumber} is resolved. ${withNote(what, m.note)} ${order(m.orderNumber)}`,
+        long: email([`Your report ${m.disputeNumber} about order ${m.orderNumber} is resolved.`, withNote(what, m.note), order(m.orderNumber)]),
+      };
+    }
     case "ORDER_PLACED": {
       const pay = m.cod ? "You pay the courier in cash when it arrives." : "Your payment was received.";
       return {

@@ -8,6 +8,8 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import CodConfirmPanel from "@/components/CodConfirmPanel";
+import DisputePanel from "@/components/DisputePanel";
 import InvoicePanel from "@/components/InvoicePanel";
 import ReturnPanel from "@/components/ReturnPanel";
 import TrackingPanel from "@/components/TrackingPanel";
@@ -100,6 +102,7 @@ function OrderView({ number }: { number: string }) {
           We are doing a quick check on this order before we prepare it. This usually takes a few hours, and we will message you when it moves on. You can cancel it any time before it ships.
         </div>
       )}
+      <CodConfirmPanel order={order} onChanged={setOrder} />
       {cancelRequested && order.cancellation && (
         <div className="notice" style={{ marginBottom: 16 }}>
           <strong>Cancellation requested.</strong> You asked to cancel this order ({order.cancellation.issue}). We have paused it while Athleap reviews your request, and we will message you with the answer.
@@ -144,6 +147,7 @@ function OrderView({ number }: { number: string }) {
       </div>
       <TrackingPanel order={order} />
       <InvoicePanel order={order} />
+      <DisputePanel order={order} />
       <ReturnPanel order={order} onChanged={() => void api().orders.get(number).then(setOrder).catch(() => undefined)} />
       <div className="row-between wrap" style={{ marginTop: 16 }}>
         <Link href="/shop" className="btn btn-primary">Continue shopping</Link>

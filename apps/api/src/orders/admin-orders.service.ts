@@ -9,6 +9,7 @@ import { RefundService } from "../payments/refund.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { shipmentView } from "../courier/shipment.view";
+import { CodConfirmationService } from "./cod-confirmation.service";
 import { CancelReason, staffCancelReasonBody } from "./orders.dto";
 import { orderInclude, OrdersService, view } from "./orders.service";
 
@@ -23,6 +24,8 @@ export const adminOrdersQuery = z.object({
     .optional(),
   /** Only orders in this fraud-review state (REVIEW = waiting for a decision). */
   risk: z.enum(["REVIEW", "APPROVED", "REJECTED"]).optional(),
+  /** Only cash on delivery orders still waiting for the customer to confirm. */
+  cod: z.enum(["PENDING"]).optional(),
   /** Only orders with a customer cancellation request waiting for a decision. */
   cancel: z.enum(["REQUESTED"]).optional(),
   /** Order number, customer name or phone. */
@@ -81,10 +84,11 @@ export class AdminOrdersService {
     private readonly orders: OrdersService,
     private readonly refunds: RefundService,
     private readonly coupons: CouponsService,
+    private readonly cod: CodConfirmationService,
   ) {}
 
   async stats() {
-    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, courierAttention, cancelRequests, byStatus, revenue, today] = await Promise.all([
+    const [pendingSellers, pendingOffers, pendingBrandRequests, pendingReturns, heldOrders, courierAttention, cancelRequests, codToConfirm, openDisputes, byStatus, revenue, today] = await Promise.all([
       this.db.seller.count({ where: { status: "PENDING" } }),
       this.db.offer.count({ where: { status: "PENDING_REVIEW" } }),
       this.db.brandAuthorisation.count({ where: { approvedAt: null } }),
@@ -93,6 +97,8 @@ export class AdminOrdersService {
       this.db.order.count({ where: { riskStatus: "REVIEW", status: "PLACED" } }),
       this.db.shipment.count({ where: { status: { in: ["FAILED_ATTEMPT", "RETURNING", "RETURNED"] } } }),
       this.db.orderCancellation.count({ where: { status: "REQUESTED" } }),
+      this.db.order.count({ where: { codConfirmation: "PENDING", status: "PLACED" } }),
+      this.db.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
       this.db.order.groupBy({ by: ["status"], _count: { _all: true } }),
       this.db.order.aggregate({
         where: { status: { in: ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED"] } },
@@ -104,7 +110,7 @@ export class AdminOrdersService {
     const orders: Record<string, number> = {};
     for (const r of byStatus) orders[r.status] = r._count._all;
     return {
-      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders, courierAttention, cancelRequests },
+      pending: { sellers: pendingSellers, listings: pendingOffers, brandRequests: pendingBrandRequests, returns: pendingReturns, heldOrders, courierAttention, cancelRequests, codToConfirm, disputes: openDisputes },
       orders,
       ordersToday: today,
       salesFils: revenue._sum.totalFils ?? 0,
@@ -112,11 +118,12 @@ export class AdminOrdersService {
     };
   }
 
-  async list(q: { status?: OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page: number; limit: number; cancel?: "REQUESTED" }) {
+  async list(q: { status?: OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; q?: string; page: number; limit: number; cancel?: "REQUESTED"; cod?: "PENDING" }) {
     const where: Prisma.OrderWhereInput = {};
     if (q.status) where.status = q.status;
     if (q.risk) where.riskStatus = q.risk;
     if (q.cancel) where.cancellation = { is: { status: q.cancel } };
+    if (q.cod) where.codConfirmation = q.cod;
     if (q.q) {
       where.OR = [
         { number: { contains: q.q, mode: "insensitive" } },
@@ -154,6 +161,7 @@ export class AdminOrdersService {
         sellers: o.subOrders.map((s) => s.seller.businessName),
         parcels: o.subOrders.map((s) => s.status),
         cancelRequested: o.cancellation?.status === "REQUESTED",
+        codPending: o.codConfirmation === "PENDING",
       })),
     };
   }
@@ -181,6 +189,7 @@ export class AdminOrdersService {
     }
     if (order.riskStatus === "REVIEW") throw new ConflictException("This order is held for a fraud check. Approve it before preparing the parcels.");
     if (order.cancellation?.status === "REQUESTED") throw new ConflictException("The customer asked to cancel this order. Approve or reject the request before preparing the parcels.");
+    if (order.codConfirmation === "PENDING") throw new ConflictException("This cash on delivery order is not confirmed yet. Confirm it with the customer before preparing the parcels.");
     const parcel = order.subOrders.find((s) => s.id === parcelId);
     if (!parcel) throw new NotFoundException("That parcel is not part of this order");
     if (NEXT[parcel.status] !== input.status) {
@@ -383,6 +392,10 @@ export class AdminOrdersService {
         ? { ...v.cancellation!, category: o.cancellation.category, issue: o.cancellation.issue, requestedBy: o.cancellation.requestedBy, decidedBy: o.cancellation.decidedBy }
         : null,
       risk: { status: o.riskStatus, reasons: labelled(o.riskReasons) },
+      cod:
+        o.codConfirmation === "NOT_REQUIRED"
+          ? null
+          : { status: o.codConfirmation, codesSent: o.codCodesSent, wrongCodes: o.codCodeFailures, callAttempts: o.codCallAttempts, confirmedAt: o.codConfirmedAt, confirmedVia: o.codConfirmedVia },
       payments: o.payments.map((p) => ({ method: p.method, status: p.status, amountFils: p.amountFils })),
       // view() lists parcels in the same order as the rows, so the ids line up.
       parcels: v.parcels.map((p, i) => {

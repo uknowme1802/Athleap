@@ -225,6 +225,8 @@ export interface Order {
   paymentMethod: PaymentMethod;
   subtotalFils: number;
   cancellation?: OrderCancellation | null;
+  /** PENDING: a cash on delivery order the customer still has to confirm with the text message code. */
+  codConfirmation?: "NOT_REQUIRED" | "PENDING" | "CONFIRMED";
   discountFils: number;
   /** The coupon that gave the discount, if any. */
   couponCode?: string | null;
@@ -350,7 +352,7 @@ export type OrderStatus =
 export type ParcelStatus = "PENDING" | "ACCEPTED" | "PACKED" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 
 export interface AdminStats {
-  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number; courierAttention: number; cancelRequests: number };
+  pending: { sellers: number; listings: number; brandRequests: number; returns: number; heldOrders: number; courierAttention: number; cancelRequests: number; codToConfirm: number; disputes: number };
   orders: Partial<Record<OrderStatus, number>>;
   ordersToday: number;
   salesFils: number;
@@ -399,6 +401,7 @@ export interface AdminOrderSummary {
   paymentMethod: PaymentMethod;
   riskStatus: RiskStatus;
   cancelRequested: boolean;
+  codPending: boolean;
   totalFils: number;
   createdAt: string;
   customer: { name: string; phone: string; emirate: string };
@@ -414,6 +417,59 @@ export interface BlockListEntry {
   value: string;
   reason: string | null;
   createdAt: string;
+}
+
+export type DisputeStatus = "OPEN" | "UNDER_REVIEW" | "RESOLVED" | "REJECTED";
+
+export interface DisputeMessage {
+  id: string;
+  from: "CUSTOMER" | "STAFF";
+  body: string;
+  internal: boolean;
+  at: string;
+  /** Staff view only. */
+  author?: string;
+}
+
+export interface Dispute {
+  number: string;
+  orderNumber: string;
+  category: string;
+  description: string;
+  status: DisputeStatus;
+  outcome: string | null;
+  refundFils: number;
+  resolutionNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  messages: DisputeMessage[];
+}
+
+export interface AdminDispute extends Dispute {
+  customer: { id: string; name: string | null; phone: string; email: string | null };
+  assignedTo: { id: string; name: string | null; phone: string } | null;
+  resolvedBy: { id: string; name: string | null; phone: string } | null;
+  order: { number: string; status: string; paymentMethod: string; totalFils: number };
+  /** What is left to refund on the order's payment. */
+  refundableFils: number;
+}
+
+export interface AdminDisputeSummary {
+  number: string;
+  orderNumber: string;
+  category: string;
+  status: DisputeStatus;
+  outcome: string | null;
+  customer: { name: string | null; phone: string };
+  messages: number;
+  createdAt: string;
+}
+
+export interface DisputeResolution {
+  outcome: "REFUND" | "PARTIAL_REFUND" | "REPLACEMENT" | "NO_ACTION";
+  /** For a partial refund, in AED. */
+  refundAed?: number;
+  note: string;
 }
 
 export interface Coupon {
@@ -618,6 +674,8 @@ export interface OrderTracking {
 export interface AdminOrder extends Omit<Order, "parcels"> {
   risk: { status: RiskStatus; reasons: { code: string; label: string }[] };
   customer: { id: string; name: string | null; phone: string; email: string | null };
+  /** Cash on delivery confirmation progress. Null for orders that never needed it. */
+  cod: { status: "PENDING" | "CONFIRMED"; codesSent: number; wrongCodes: number; callAttempts: number; confirmedAt: string | null; confirmedVia: string | null } | null;
   /** Who asked for the cancellation and who decided it, with their account details. */
   cancellation: (Omit<OrderCancellation, "category" | "issue"> & { category: string; issue: string; requestedBy: AccountSummary; decidedBy: AccountSummary | null }) | null;
   payments: { method: PaymentMethod; status: string; amountFils: number }[];

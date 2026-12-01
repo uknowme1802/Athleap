@@ -177,6 +177,12 @@ export function createApiClient(opts: ClientOptions) {
         post<T.Cart & { skipped: string[] }>("/cart/preview", { items }, false),
     },
 
+    disputes: {
+      forOrder: (number: string) => getAuth<T.Dispute[]>(`/orders/${encodeURIComponent(number)}/disputes`),
+      open: (number: string, input: { category: string; description: string }) => post<T.Dispute>(`/orders/${encodeURIComponent(number)}/disputes`, input),
+      message: (disputeNumber: string, body: string) => post<T.Dispute>(`/disputes/${encodeURIComponent(disputeNumber)}/messages`, { body }),
+    },
+
     coupons: {
       /** The discount a code gives on the signed-in customer's cart. */
       check: (code: string) => post<T.CouponCheck>("/coupons/check", { code }),
@@ -203,6 +209,8 @@ export function createApiClient(opts: ClientOptions) {
         post<T.Order>("/orders", { addressId, paymentMethod, ...(couponCode ? { couponCode } : {}) }),
       list: (page = 1, limit = 10) => getAuth<T.Page<T.OrderSummary>>("/orders", { page, limit }),
       get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
+      confirmCod: (number: string, code: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/confirm-cod`, { code }),
+      resendCodCode: (number: string) => post<{ sent: boolean }>(`/orders/${encodeURIComponent(number)}/resend-cod-code`),
       cancel: (number: string, reason: T.CancelReason) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`, reason),
       tracking: (number: string) => getAuth<T.OrderTracking>(`/orders/${encodeURIComponent(number)}/tracking`),
       payment: (number: string) => getAuth<T.PaymentSession>(`/orders/${encodeURIComponent(number)}/payment`),
@@ -261,7 +269,7 @@ export function createApiClient(opts: ClientOptions) {
         getAuth<T.Page<T.AdminBrandRequest>>("/admin/brand-requests", { ...q, pending: q?.pending === false ? "false" : "true" }),
       reviewBrandRequest: (id: string, decision: "APPROVE" | "REJECT", note?: string) =>
         post<{ id: string; status: string }>(`/admin/brand-requests/${encodeURIComponent(id)}/review`, { decision, note }),
-      orders: (q?: { status?: T.OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; cancel?: "REQUESTED"; q?: string; page?: number; limit?: number }) =>
+      orders: (q?: { status?: T.OrderStatus; risk?: "REVIEW" | "APPROVED" | "REJECTED"; cancel?: "REQUESTED"; cod?: "PENDING"; q?: string; page?: number; limit?: number }) =>
         getAuth<T.Page<T.AdminOrderSummary>>("/admin/orders", q as Query),
       order: (number: string) => getAuth<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}`),
       updateParcel: (number: string, parcelId: string, update: T.ParcelUpdate) =>
@@ -294,6 +302,15 @@ export function createApiClient(opts: ClientOptions) {
       payoutsCsv: (status: "APPROVED" | "PAID" = "APPROVED") => requestText(`/admin/payouts/export${toQueryString({ status })}`),
       decideRisk: (number: string, decision: "approve" | "reject", note?: string) =>
         post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/risk`, { decision, note }),
+      codConfirmation: (number: string, action: "confirm" | "no_answer" | "resend", note?: string) =>
+        post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/cod-confirmation`, { action, note }),
+      disputes: (q?: { status?: T.DisputeStatus | "ACTIVE"; q?: string; page?: number; limit?: number }) => getAuth<T.Page<T.AdminDisputeSummary>>("/admin/disputes", q as Query),
+      dispute: (number: string) => getAuth<T.AdminDispute>(`/admin/disputes/${encodeURIComponent(number)}`),
+      replyDispute: (number: string, body: string, internal = false) => post<T.AdminDispute>(`/admin/disputes/${encodeURIComponent(number)}/messages`, { body, internal }),
+      startDisputeReview: (number: string) => post<T.AdminDispute>(`/admin/disputes/${encodeURIComponent(number)}/status`, { status: "UNDER_REVIEW" }),
+      resolveDispute: (number: string, input: T.DisputeResolution) => post<T.AdminDispute>(`/admin/disputes/${encodeURIComponent(number)}/resolve`, input),
+      setProductImages: (slug: string, urls: string[]) => put<{ slug: string; images: string[] }>(`/admin/products/${encodeURIComponent(slug)}/images`, { urls }),
+      setBrandLogo: (slug: string, url: string | null) => put<{ slug: string; logoUrl: string | null }>(`/admin/brands/${encodeURIComponent(slug)}/logo`, { url }),
       coupons: () => getAuth<T.Coupon[]>("/admin/coupons"),
       createCoupon: (input: T.CouponInput) => post<T.Coupon>("/admin/coupons", input),
       updateCoupon: (id: string, input: T.CouponInput) => patch<T.Coupon>(`/admin/coupons/${encodeURIComponent(id)}`, input),

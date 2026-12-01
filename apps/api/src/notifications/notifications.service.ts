@@ -64,7 +64,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
    * Queues a message for one user on each of their channels. `key` names the event (for example
    * `shipped:<parcelId>`): the same key never produces a second message to the same person.
    */
-  async toUser(tx: Tx, userId: string, message: Message, key: string): Promise<void> {
+  async toUser(tx: Tx, userId: string, message: Message, key: string, opts: { alwaysSms?: boolean } = {}): Promise<void> {
     const user = await tx.user.findUnique({
       where: { id: userId },
       select: { phone: true, email: true, notifySms: true, notifyEmail: true, notifyWhatsapp: true },
@@ -74,7 +74,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     const orderNumber = "orderNumber" in message ? message.orderNumber : null;
     const base = { userId, template: message.name, orderNumber };
     const rows: Prisma.NotificationCreateManyInput[] = [];
-    if (user.notifySms) rows.push({ ...base, channel: "SMS", toAddress: user.phone, body: text.short, dedupeKey: `${key}:${userId}:SMS` });
+    // A confirmation code is no use if the customer switched texts off, so it always goes by text.
+    if (user.notifySms || opts.alwaysSms) rows.push({ ...base, channel: "SMS", toAddress: user.phone, body: text.short, dedupeKey: `${key}:${userId}:SMS` });
     if (user.notifyWhatsapp) rows.push({ ...base, channel: "WHATSAPP", toAddress: user.phone, body: text.short, dedupeKey: `${key}:${userId}:WHATSAPP` });
     if (user.notifyEmail && user.email) rows.push({ ...base, channel: "EMAIL", toAddress: user.email, subject: text.subject, body: text.long, dedupeKey: `${key}:${userId}:EMAIL` });
     if (rows.length) await tx.notification.createMany({ data: rows, skipDuplicates: true });

@@ -14,7 +14,10 @@ const image = z
   .string()
   .trim()
   .max(500)
-  .refine((v) => (v.startsWith("/") && !v.startsWith("//")) || /^https:\/\//i.test(v), "Use an uploaded image path or an https:// address");
+  .refine(
+    (v) => (v.startsWith("/") && !v.startsWith("//")) || /^https:\/\//i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(v),
+    "Use an uploaded picture or an https:// address",
+  );
 const date = z.string().datetime({ offset: true }).transform((s) => new Date(s));
 
 const fields = z.object({

@@ -66,6 +66,23 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
       </div>
       {msg && <div className="error">{msg}</div>}
 
+      {order.cod?.status === "PENDING" && order.status === "PLACED" && (
+        <div className="panel warm-panel" style={{ marginTop: 12 }}>
+          <h3>Confirm this cash on delivery order</h3>
+          <p className="small" style={{ margin: 0 }}>
+            The customer was sent a code by text message and has not entered it yet. Nothing can be prepared until the order is confirmed.
+            Texts sent: {order.cod.codesSent}. Wrong codes typed: {order.cod.wrongCodes}. Calls with no answer: {order.cod.callAttempts}.
+          </p>
+          <p className="small" style={{ margin: 0 }}>Call <strong>{order.address.phone}</strong> ({order.address.fullName}), check the address and that they still want the order, then confirm.</p>
+          <div className="row-between wrap" style={{ gap: 8, justifyContent: "flex-start" }}>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Note (optional)" aria-label="Call note" style={{ padding: "10px 12px", border: "1.5px solid var(--line)" }} />
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(() => api().admin.codConfirmation(order.number, "confirm", reason || undefined))}>Confirmed by phone</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={() => run(() => api().admin.codConfirmation(order.number, "no_answer", reason || undefined))}>No answer</button>
+            <button className="btn btn-ghost" disabled={busy || order.cod.codesSent >= 3} onClick={() => run(() => api().admin.codConfirmation(order.number, "resend"))}>Send a new code</button>
+          </div>
+        </div>
+      )}
+      {order.cod?.status === "CONFIRMED" && <p className="muted small">Cash on delivery confirmed {order.cod.confirmedVia === "STAFF_CALL" ? "by phone" : "by the customer with the text message code"}{order.cod.confirmedAt ? ` · ${dateTime(order.cod.confirmedAt)}` : ""}.</p>}
       {order.cancellation?.status === "REQUESTED" && (
         <div className="panel" style={{ marginTop: 12, borderColor: "var(--sale)" }}>
           <h3>Customer asked to cancel</h3>

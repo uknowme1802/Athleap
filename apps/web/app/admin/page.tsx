@@ -15,6 +15,8 @@ export default function AdminHome() {
     { label: "Listings waiting for review", n: data.pending.listings, href: "/admin/listings" },
     { label: "Brand requests waiting", n: data.pending.brandRequests, href: "/admin/brand-requests" },
     { label: "New orders to start", n: data.orders.PLACED ?? 0, href: "/admin/orders?status=PLACED" },
+    { label: "Cash on delivery orders to confirm", n: data.pending.codToConfirm, href: "/admin/orders?cod=PENDING" },
+    { label: "Open customer problems", n: data.pending.disputes, href: "/admin/disputes" },
     { label: "Cancellation requests to decide", n: data.pending.cancelRequests, href: "/admin/orders?cancel=REQUESTED" },
     { label: "Orders held for fraud check", n: data.pending.heldOrders, href: "/admin/orders?risk=REVIEW" },
     { label: "Parcels with a courier problem", n: data.pending.courierAttention, href: "/admin/courier" },

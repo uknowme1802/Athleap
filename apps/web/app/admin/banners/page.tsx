@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { BannerInput, BannerPlacement } from "@looma/api-client";
 import { useConfirm } from "@/components/ConfirmDialog";
+import ImageUploader from "@/components/ImageUploader";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { dateTime, useLoad } from "../ui";
@@ -71,7 +72,11 @@ export default function AdminBannersPage() {
           <label>Order (lowest first)<input type="number" min="0" max="1000" value={form.sortOrder} onChange={set("sortOrder")} /></label>
           <label className="span2">Title<input value={form.title} onChange={set("title")} required maxLength={120} /></label>
           {form.placement === "HERO" && <label className="span2">Short text (optional)<input value={form.subtitle} onChange={set("subtitle")} maxLength={240} /></label>}
-          {form.placement === "HERO" && <label className="span2">Picture address (optional, https:// or an uploaded image path)<input value={form.imageUrl} onChange={set("imageUrl")} maxLength={500} /></label>}
+          {form.placement === "HERO" && (
+            <div className="span2">
+              <ImageUploader value={form.imageUrl ? [form.imageUrl] : []} onChange={(urls) => setForm({ ...form, imageUrl: urls[0] ?? "" })} max={1} label="Picture (optional)" disabled={busy} />
+            </div>
+          )}
           <label>Link (optional, like /shop?sale=1)<input value={form.linkUrl} onChange={set("linkUrl")} maxLength={500} /></label>
           <label>Link text (optional)<input value={form.linkLabel} onChange={set("linkLabel")} maxLength={40} /></label>
           <label>Shows from (optional)<input type="datetime-local" value={form.startsAt} onChange={set("startsAt")} /></label>

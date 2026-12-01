@@ -13,6 +13,7 @@ import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, isOnlineMe
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 import { NotificationsService } from "../notifications/notifications.service";
+import { CodConfirmationService } from "./cod-confirmation.service";
 import { CouponsService } from "../coupons/coupons.service";
 import { CheckoutBlocked, FraudService } from "../fraud/fraud.service";
 import { PaymentGateway } from "../payments/payment.gateway";
@@ -75,6 +76,8 @@ export function view(o: OrderRow) {
     placedAt: o.placedAt,
     // Held by the fraud rules: staff are checking the order before it is prepared. The reasons stay with staff.
     underReview: o.riskStatus === "REVIEW" && o.status === "PLACED",
+    // PENDING: the customer still has to confirm this cash on delivery order (code by text message, or a call from staff).
+    codConfirmation: o.codConfirmation,
     // While the order waits for payment, when the held stock is let go.
     paymentExpiresAt: o.status === "PENDING_PAYMENT" ? (o.reservations[0]?.expiresAt ?? null) : null,
     address: {
@@ -131,6 +134,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly gateway: PaymentGateway,
     private readonly refunds: RefundService,
     private readonly coupons: CouponsService,
+    private readonly cod: CodConfirmationService,
   ) {}
 
   /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
@@ -419,6 +423,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
     if (input.paymentMethod === "CASH_ON_DELIVERY") {
       await this.placeOrder(tx, order.id, "Cash on delivery order placed");
+      await this.cod.start(tx, { id: order.id, number: order.number, userId });
     }
     return order.id;
   }

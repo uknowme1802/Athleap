@@ -168,6 +168,10 @@ model User {
   notifications          Notification[]
   auditLogs              AuditLog[]
   cancellationsRequested OrderCancellation[] @relation("CancellationRequestedBy")
+  disputes               Dispute[]           @relation("DisputeCustomer")
+  disputesAssigned       Dispute[]           @relation("DisputeAssignee")
+  disputesResolved       Dispute[]           @relation("DisputeResolver")
+  disputeMessages        DisputeMessage[]    @relation("DisputeAuthor")
   cancellationsDecided   OrderCancellation[] @relation("CancellationDecidedBy")
   returns                Return[]
   refreshTokens          RefreshToken[]
@@ -466,25 +470,38 @@ enum BannerPlacement {
 }
 
 model Order {
-  id              String        @id @default(cuid())
-  number          String        @unique // human-friendly, e.g. LM-100234
-  userId          String
-  addressId       String
-  status          OrderStatus   @default(PENDING_PAYMENT)
-  paymentMethod   PaymentMethod
-  subtotalFils    Int
-  discountFils    Int           @default(0)
-  deliveryFeeFils Int           @default(0)
-  codFeeFils      Int           @default(0)
-  totalFils       Int
-  vatFils         Int // VAT portion included in total
-  couponId        String?
-  riskStatus      RiskStatus    @default(CLEAR)
+  id                 String          @id @default(cuid())
+  number             String          @unique // human-friendly, e.g. LM-100234
+  userId             String
+  addressId          String
+  status             OrderStatus     @default(PENDING_PAYMENT)
+  paymentMethod      PaymentMethod
+  subtotalFils       Int
+  discountFils       Int             @default(0)
+  deliveryFeeFils    Int             @default(0)
+  codFeeFils         Int             @default(0)
+  totalFils          Int
+  vatFils            Int // VAT portion included in total
+  couponId           String?
+  /// Cash on delivery orders wait for the customer to be confirmed (by an SMS code or a call) before anything is prepared.
+  codConfirmation    CodConfirmation @default(NOT_REQUIRED)
+  codConfirmCodeHash String?
+  /// Wrong codes typed so far (the code locks after a few).
+  codCodeFailures    Int             @default(0)
+  /// Codes sent so far, the first one included.
+  codCodesSent       Int             @default(0)
+  /// Calls staff made that nobody answered.
+  codCallAttempts    Int             @default(0)
+  codConfirmedAt     DateTime?
+  /// CUSTOMER_CODE or STAFF_CALL.
+  codConfirmedVia    String?
+  codConfirmedById   String?
+  riskStatus         RiskStatus      @default(CLEAR)
   /// Codes from the fraud rules that held this order (see RISK_REASON_LABELS in @looma/shared).
-  riskReasons     String[]      @default([])
-  placedAt        DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  riskReasons        String[]        @default([])
+  placedAt           DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   user         User                 @relation(fields: [userId], references: [id])
   address      Address              @relation(fields: [addressId], references: [id])
@@ -495,6 +512,7 @@ model Order {
   reservations StockReservation[]
   invoices     TaxInvoice[]
   cancellation OrderCancellation?
+  disputes     Dispute[]
 
   @@index([userId, createdAt])
   @@index([status])
@@ -918,4 +936,67 @@ model OrderCancellation {
   decidedBy   User? @relation("CancellationDecidedBy", fields: [decidedById], references: [id])
 
   @@index([status])
+}
+
+enum CodConfirmation {
+  NOT_REQUIRED
+  PENDING
+  CONFIRMED
+}
+
+// ───────────────────────── disputes ─────────────────────────
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+/// A problem a customer reports about an order (not received, damaged, wrong item, payment, seller conduct).
+/// Staff talk to the customer in the message thread, then resolve it with an outcome.
+model Dispute {
+  id             String        @id @default(cuid())
+  number         String        @unique // e.g. DP-482913
+  orderId        String
+  userId         String
+  category       String
+  description    String
+  status         DisputeStatus @default(OPEN)
+  /// REFUND, PARTIAL_REFUND, REPLACEMENT or NO_ACTION once decided.
+  outcome        String?
+  refundFils     Int           @default(0)
+  resolutionNote String?
+  assignedToId   String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  order      Order            @relation(fields: [orderId], references: [id])
+  user       User             @relation("DisputeCustomer", fields: [userId], references: [id])
+  assignedTo User?            @relation("DisputeAssignee", fields: [assignedToId], references: [id])
+  resolvedBy User?            @relation("DisputeResolver", fields: [resolvedById], references: [id])
+  messages   DisputeMessage[]
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@index([userId])
+}
+
+model DisputeMessage {
+  id         String   @id @default(cuid())
+  disputeId  String
+  authorId   String
+  /// CUSTOMER or STAFF.
+  authorRole String
+  body       String
+  /// Staff-only notes are never shown to the customer.
+  internal   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation("DisputeAuthor", fields: [authorId], references: [id])
+
+  @@index([disputeId, createdAt])
 }
