@@ -13,6 +13,7 @@ import { availableQty, canStillReturn, COD_MAX_TOTAL_FILS, isBuyable, isOnlineMe
 import { PrismaService } from "../prisma/prisma.service";
 import { SearchIndexer } from "../search/search.indexer";
 import { NotificationsService } from "../notifications/notifications.service";
+import { CouponsService } from "../coupons/coupons.service";
 import { CheckoutBlocked, FraudService } from "../fraud/fraud.service";
 import { PaymentGateway } from "../payments/payment.gateway";
 import { RefundService } from "../payments/refund.service";
@@ -30,6 +31,7 @@ export interface CheckoutIssue {
 
 export const orderInclude = {
   address: true,
+  coupon: { select: { code: true } },
   history: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
   reservations: { where: { status: "ACTIVE" }, select: { expiresAt: true }, take: 1 },
   subOrders: {
@@ -49,6 +51,7 @@ export function view(o: OrderRow) {
     paymentMethod: o.paymentMethod,
     subtotalFils: o.subtotalFils,
     discountFils: o.discountFils,
+    couponCode: o.coupon?.code ?? null,
     deliveryFeeFils: o.deliveryFeeFils,
     codFeeFils: o.codFeeFils,
     totalFils: o.totalFils,
@@ -112,6 +115,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly fraud: FraudService,
     private readonly gateway: PaymentGateway,
     private readonly refunds: RefundService,
+    private readonly coupons: CouponsService,
   ) {}
 
   /** Stock moved, so what the search index shows (availability, buy box, sizes) may have changed. */
@@ -144,7 +148,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
    * orders are placed at once; online payments wait (PENDING_PAYMENT) until `markPaid` is called
    * or the hold runs out. Starting a new checkout cancels the customer's earlier unpaid orders.
    */
-  async checkout(userId: string, input: { addressId: string; paymentMethod: PaymentMethod }) {
+  async checkout(userId: string, input: { addressId: string; paymentMethod: PaymentMethod; couponCode?: string }) {
     if (input.paymentMethod === "PAY_LATER") throw new BadRequestException("Pay later is not available yet");
     if (isOnlineMethod(input.paymentMethod) && !this.gateway.isAvailable()) {
       throw new BadRequestException("Online payment is not available right now. Please choose cash on delivery.");
@@ -265,7 +269,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private async checkoutTx(
     tx: Tx,
     userId: string,
-    input: { addressId: string; paymentMethod: PaymentMethod },
+    input: { addressId: string; paymentMethod: PaymentMethod; couponCode?: string },
   ): Promise<string> {
     const address = await tx.address.findFirst({ where: { id: input.addressId, userId, deletedAt: null } });
     if (!address) throw new NotFoundException("That address does not exist");
@@ -297,7 +301,9 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     if (issues.length) throw new ConflictException({ message: "Some items in your cart changed", errors: issues });
 
     const subtotal = lines.reduce((n, l) => n + l.offer.priceFils * l.quantity, 0);
-    const totals = orderTotals(subtotal, input.paymentMethod);
+    // The coupon is checked again here, inside the transaction, so a code that expired or ran out since the cart page is refused.
+    const applied = input.couponCode ? await this.coupons.validate(tx, userId, input.couponCode, subtotal) : null;
+    const totals = orderTotals(subtotal, input.paymentMethod, applied?.discountFils ?? 0);
     if (input.paymentMethod === "CASH_ON_DELIVERY" && totals.totalFils > COD_MAX_TOTAL_FILS) {
       throw new BadRequestException(
         `Cash on delivery is available for orders up to AED ${COD_MAX_TOTAL_FILS / 100}. Please pay online.`,
@@ -337,6 +343,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         addressId: address.id,
         paymentMethod: input.paymentMethod,
         ...totals,
+        couponId: applied?.coupon.id ?? null,
         riskStatus: risk.decision === "REVIEW" ? "REVIEW" : "CLEAR",
         riskReasons: risk.reasons,
         subOrders: {
@@ -363,6 +370,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     await tx.stockReservation.createMany({
       data: lines.map((l) => ({ orderId: order.id, offerId: l.offerId, quantity: l.quantity, expiresAt })),
     });
+    if (applied) await this.coupons.redeem(tx, applied.coupon.id, userId, order.id);
     await tx.payment.create({ data: { orderId: order.id, method: input.paymentMethod, amountFils: totals.totalFils } });
     await tx.orderStatusHistory.create({
       data: { orderId: order.id, status: "PENDING_PAYMENT", note: "Order created, stock held" },
@@ -441,6 +449,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       await tx.stockReservation.update({ where: { id: r.id }, data: { status: as } });
     }
     await tx.subOrder.updateMany({ where: { orderId }, data: { status: "CANCELLED" } });
+    await this.coupons.release(tx, orderId);
     await tx.payment.updateMany({ where: { orderId, status: "PENDING" }, data: { status: "FAILED" } });
     await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED" satisfies OrderStatus, note } });
     return true;
@@ -467,6 +476,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       await tx.$executeRaw`UPDATE "Offer" SET "stock" = "stock" + ${i.quantity} WHERE "id" = ${i.offerId}`;
     }
     await tx.subOrder.updateMany({ where: { orderId }, data: { status: "CANCELLED" } });
+    await this.coupons.release(tx, orderId);
     await tx.orderStatusHistory.create({ data: { orderId, status: "CANCELLED", note: "Cancelled by customer" } });
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { userId: true, number: true, payments: true } });
     const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");

@@ -124,6 +124,7 @@ function OrderView({ number }: { number: string }) {
         ))}
         <hr />
         <div className="row-between small"><span>Subtotal</span><span>{aed(order.subtotalFils)}</span></div>
+        {order.discountFils > 0 && <div className="row-between small"><span>Coupon{order.couponCode ? ` ${order.couponCode}` : ""}</span><span>−{aed(order.discountFils)}</span></div>}
         <div className="row-between small"><span>Delivery</span><span>{order.deliveryFeeFils ? aed(order.deliveryFeeFils) : "Free"}</span></div>
         {order.codFeeFils > 0 && <div className="row-between small"><span>Cash on delivery fee</span><span>{aed(order.codFeeFils)}</span></div>}
         <div className="row-between total"><span>Total</span><span>{aed(order.totalFils)}</span></div>

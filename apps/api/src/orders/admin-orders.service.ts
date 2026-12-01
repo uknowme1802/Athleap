@@ -1,3 +1,4 @@
+import { CouponsService } from "../coupons/coupons.service";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { OrderStatus, Prisma, SubOrderStatus } from "@prisma/client";
 import { z } from "zod";
@@ -70,6 +71,7 @@ export class AdminOrdersService {
     private readonly notifications: NotificationsService,
     private readonly orders: OrdersService,
     private readonly refunds: RefundService,
+    private readonly coupons: CouponsService,
   ) {}
 
   async stats() {
@@ -278,6 +280,7 @@ export class AdminOrdersService {
       }
       await tx.subOrder.updateMany({ where: { orderId: order.id }, data: { status: "CANCELLED" } });
       await tx.payment.updateMany({ where: { orderId: order.id, status: "PENDING" }, data: { status: "FAILED" } });
+      await this.coupons.release(tx, order.id);
       // Paid online: the customer gets everything back, delivery included, since nothing was shipped.
       const paid = order.payments.find((p) => p.method !== "CASH_ON_DELIVERY" && p.status === "PAID");
       if (paid) await this.refunds.refund(tx, { paymentId: paid.id, amountFils: paid.amountFils, reason: reason ? `Order cancelled: ${reason}` : "Order cancelled by Athleap", idempotencyKey: `cancel-${order.id}` });

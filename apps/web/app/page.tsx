@@ -6,7 +6,7 @@ import { load } from "@/lib/server";
 import ProductCard from "@/components/ProductCard";
 import ProductArt from "@/components/ProductArt";
 import { artFor } from "@/lib/art";
-import type { ProductSummary } from "@looma/api-client";
+import type { ProductSummary, PublicBanner } from "@looma/api-client";
 
 export const dynamic = "force-dynamic";
 
@@ -23,17 +23,21 @@ const catColors: Record<string, [string, string]> = {
 const NONE = { total: 0, page: 1, limit: 10, items: [] as ProductSummary[] };
 
 export default async function Home() {
-  const [categories, brands, newIn, deals, express] = await Promise.all([
+  const [categories, brands, newIn, deals, express, banners] = await Promise.all([
     load(serverApi.catalog.categories(), []),
     load(serverApi.catalog.brands(), []),
     load(serverApi.catalog.products({ sort: "newest", limit: 10 }), NONE),
     load(serverApi.catalog.products({ sale: true, sort: "price_asc", limit: 10 }), NONE),
     load(serverApi.catalog.products({ express: true, limit: 10 }), NONE),
+    load(serverApi.banners(), [] as PublicBanner[]),
   ]);
+  const heroBanners = banners.data.filter((b) => b.placement === "HERO");
   const failed = categories.failed && brands.failed && newIn.failed;
 
   return (
     <>
+      {heroBanners.map((b) => <HeroBanner key={b.id} b={b} />)}
+      {heroBanners.length === 0 && (
       <section className="hero">
         <div className="container hero-inner">
           <div className="hero-copy">
@@ -50,6 +54,7 @@ export default async function Home() {
           </div>
         </div>
       </section>
+      )}
 
       {failed && (
         <section className="container section">
@@ -119,6 +124,20 @@ export default async function Home() {
       <Rail title="Deals" href="/shop?sale=1" items={deals.data.items} />
       <Rail title="Express delivery" href="/shop?express=1" items={express.data.items} />
     </>
+  );
+}
+
+function HeroBanner({ b }: { b: PublicBanner }) {
+  return (
+    <section className={"hero-banner" + (b.imageUrl ? " has-image" : "")}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {b.imageUrl && <img src={b.imageUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+      <div className="container hero-banner-inner">
+        <h2>{b.title}</h2>
+        {b.subtitle && <p>{b.subtitle}</p>}
+        {b.linkUrl && <Link href={b.linkUrl} className="btn btn-light">{b.linkLabel || "Shop now"}</Link>}
+      </div>
+    </section>
   );
 }
 

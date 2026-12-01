@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
+import { CouponsModule } from "../coupons/coupons.module";
 import { FraudModule } from "../fraud/fraud.module";
 import { InvoicesModule } from "../invoices/invoices.module";
 import { NotificationsModule } from "../notifications/notifications.module";
@@ -10,7 +11,7 @@ import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 
 @Module({
-  imports: [AuthModule, FraudModule, InvoicesModule, NotificationsModule, PaymentGatewayModule],
+  imports: [AuthModule, CouponsModule, FraudModule, InvoicesModule, NotificationsModule, PaymentGatewayModule],
   controllers: [OrdersController, AdminOrdersController],
   providers: [OrdersService, AdminOrdersService],
   // The payment screens call markPaid on this service.

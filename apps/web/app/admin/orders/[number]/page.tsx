@@ -133,6 +133,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
           <table className="table"><tbody>
             <tr><td>Subtotal</td><td>{aed(order.subtotalFils)}</td></tr>
             {order.discountFils > 0 && <tr><td>Discount</td><td>−{aed(order.discountFils)}</td></tr>}
+            {order.discountFils > 0 && <tr><td>Coupon{order.couponCode ? ` ${order.couponCode}` : ""}</td><td>−{aed(order.discountFils)}</td></tr>}
             <tr><td>Delivery</td><td>{order.deliveryFeeFils ? aed(order.deliveryFeeFils) : "Free"}</td></tr>
             {order.codFeeFils > 0 && <tr><td>Cash on delivery fee</td><td>{aed(order.codFeeFils)}</td></tr>}
             <tr><td><strong>Total</strong></td><td><strong>{aed(order.totalFils)}</strong></td></tr>

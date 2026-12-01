@@ -406,18 +406,61 @@ model WishlistItem {
 // ───────────────────────── orders ─────────────────────────
 
 model Coupon {
-  id              String       @id @default(cuid())
-  code            String       @unique
-  type            DiscountType
-  value           Int // percent (1-100) or fils
-  minSubtotalFils Int?
-  maxUses         Int?
-  usedCount       Int          @default(0)
-  startsAt        DateTime?
-  endsAt          DateTime?
-  isActive        Boolean      @default(true)
+  id               String       @id @default(cuid())
+  code             String       @unique // stored upper-case
+  description      String?
+  type             DiscountType
+  value            Int // percent (1-100) or fils
+  /// For percent coupons: the most the discount can come to.
+  maxDiscountFils  Int?
+  minSubtotalFils  Int?
+  maxUses          Int?
+  perUserLimit     Int?
+  usedCount        Int          @default(0)
+  startsAt         DateTime?
+  endsAt           DateTime?
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
 
-  orders Order[]
+  orders      Order[]
+  redemptions CouponRedemption[]
+}
+
+/// One row per order that used a coupon; removed again if the order is cancelled before it is fulfilled.
+model CouponRedemption {
+  id        String   @id @default(cuid())
+  couponId  String
+  userId    String
+  orderId   String   @unique
+  createdAt DateTime @default(now())
+
+  coupon Coupon @relation(fields: [couponId], references: [id])
+
+  @@index([couponId, userId])
+}
+
+/// Content blocks shown on the home page, managed by staff.
+model Banner {
+  id        String         @id @default(cuid())
+  title     String
+  subtitle  String?
+  imageUrl  String?
+  linkUrl   String?
+  linkLabel String?
+  placement BannerPlacement @default(HERO)
+  sortOrder Int            @default(0)
+  isActive  Boolean        @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([placement, isActive])
+}
+
+enum BannerPlacement {
+  HERO // large slot at the top of the home page
+  STRIP // thin announcement bar above the header
 }
 
 model Order {

@@ -197,6 +197,8 @@ export interface Order {
   paymentMethod: PaymentMethod;
   subtotalFils: number;
   discountFils: number;
+  /** The coupon that gave the discount, if any. */
+  couponCode?: string | null;
   deliveryFeeFils: number;
   codFeeFils: number;
   totalFils: number;
@@ -382,6 +384,77 @@ export interface BlockListEntry {
   value: string;
   reason: string | null;
   createdAt: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string | null;
+  type: "PERCENT" | "FIXED";
+  /** Percent (1-100), or fils for a fixed coupon. */
+  value: number;
+  maxDiscountFils: number | null;
+  minSubtotalFils: number | null;
+  maxUses: number | null;
+  perUserLimit: number | null;
+  usedCount: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** Money fields are typed in AED; a FIXED value is AED too. */
+export interface CouponInput {
+  code?: string;
+  description?: string | null;
+  type?: "PERCENT" | "FIXED";
+  value?: number;
+  maxDiscountAed?: number | null;
+  minSubtotalAed?: number | null;
+  maxUses?: number | null;
+  perUserLimit?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  isActive?: boolean;
+}
+
+export interface CouponCheck {
+  code: string;
+  description: string | null;
+  discountFils: number;
+}
+
+export type BannerPlacement = "HERO" | "STRIP";
+
+export interface PublicBanner {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  imageUrl: string | null;
+  linkUrl: string | null;
+  linkLabel: string | null;
+  placement: BannerPlacement;
+}
+
+export interface Banner extends PublicBanner {
+  sortOrder: number;
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface BannerInput {
+  title?: string;
+  subtitle?: string | null;
+  imageUrl?: string | null;
+  linkUrl?: string | null;
+  linkLabel?: string | null;
+  placement?: BannerPlacement;
+  sortOrder?: number;
+  isActive?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 
 export type BlockListInput =

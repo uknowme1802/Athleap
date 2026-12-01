@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { orderTotals } from "@looma/shared";
-import { ApiError, type Address, type PaymentMethod, type PaymentOptions } from "@looma/api-client";
+import { ApiError, type Address, type CouponCheck, type PaymentMethod, type PaymentOptions } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { EMIRATES } from "@/lib/constants";
 import { aed, dirhams } from "@/lib/format";
@@ -30,6 +30,10 @@ function Checkout() {
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<PaymentOptions | null>(null);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const [couponText, setCouponText] = useState("");
+  const [coupon, setCoupon] = useState<CouponCheck | null>(null);
+  const [couponMsg, setCouponMsg] = useState<string | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -77,9 +81,23 @@ function Checkout() {
       </div>
     );
 
-  const t = orderTotals(cart.subtotalFils, method);
+  const t = orderTotals(cart.subtotalFils, method, coupon?.discountFils ?? 0);
   const online = method === "CARD" || method === "UPI";
   const codTooBig = orderTotals(cart.subtotalFils, "CASH_ON_DELIVERY").totalFils > 100_000;
+
+  const applyCoupon = async () => {
+    if (!couponText.trim()) return;
+    setCouponBusy(true);
+    setCouponMsg(null);
+    try {
+      setCoupon(await api().coupons.check(couponText.trim()));
+    } catch (e) {
+      setCoupon(null);
+      setCouponMsg(errorText(e));
+    } finally {
+      setCouponBusy(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -105,7 +123,7 @@ function Checkout() {
         setAddressId(created.id);
         setAdding(false);
       }
-      const order = await api().orders.checkout(id, method);
+      const order = await api().orders.checkout(id, method, coupon?.code);
       // The cart stays until an online payment lands, so only a placed order empties it.
       await reloadCart();
       router.push(online ? `/pay/${order.number}` : `/order/${order.number}`);
@@ -176,6 +194,21 @@ function Checkout() {
 
         <aside className="summary">
           <h3>Your order</h3>
+          <div className="coupon-box">
+            {coupon ? (
+              <div className="row-between small">
+                <span><strong>{coupon.code}</strong> applied</span>
+                <button type="button" className="link-btn" onClick={() => { setCoupon(null); setCouponText(""); }}>Remove</button>
+              </div>
+            ) : (
+              <div className="coupon-row">
+                <input value={couponText} onChange={(e) => setCouponText(e.target.value)} placeholder="Coupon code" aria-label="Coupon code" maxLength={40}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCoupon(); } }} />
+                <button type="button" className="btn btn-ghost" disabled={couponBusy || !couponText.trim()} onClick={applyCoupon}>Apply</button>
+              </div>
+            )}
+            {couponMsg && <span className="warn small">{couponMsg}</span>}
+          </div>
           {cart.lines.map((l) => (
             <div key={l.offerId} className="row-between small">
               <span className="clip">{l.quantity} × {l.product.title} ({l.product.size})</span>
@@ -184,6 +217,7 @@ function Checkout() {
           ))}
           <hr />
           <div className="row-between"><span>Subtotal</span><span>{aed(t.subtotalFils)}</span></div>
+          {t.discountFils > 0 && <div className="row-between"><span>Coupon {coupon?.code}</span><span>−{aed(t.discountFils)}</span></div>}
           <div className="row-between"><span>Delivery</span><span>{t.deliveryFeeFils === 0 ? "Free" : aed(t.deliveryFeeFils)}</span></div>
           {t.codFeeFils > 0 && <div className="row-between"><span>Cash on delivery fee</span><span>{aed(t.codFeeFils)}</span></div>}
           <hr />

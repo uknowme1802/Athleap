@@ -10,6 +10,8 @@ const LINKS = [
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/courier", label: "Courier" },
   { href: "/admin/returns", label: "Returns" },
+  { href: "/admin/coupons", label: "Coupons" },
+  { href: "/admin/banners", label: "Banners" },
   { href: "/admin/fraud", label: "Fraud" },
   { href: "/admin/sellers", label: "Sellers" },
   { href: "/admin/payouts", label: "Payouts" },

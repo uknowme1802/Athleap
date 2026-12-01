@@ -470,3 +470,20 @@ h2 { font-size: 1.5rem; }
 .upi-qr { width: 240px; height: 240px; border: 1px solid var(--line); background: #fff; padding: 6px; image-rendering: pixelated; }
 .upi-steps { margin: 0 0 12px; padding-left: 18px; font-size: 0.9rem; line-height: 1.6; }
 .upi-body > div { flex: 1; min-width: 220px; }
+
+/* coupons */
+.coupon-box { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.coupon-row { display: flex; gap: 8px; }
+.coupon-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--line); background: var(--card); text-transform: uppercase; }
+.coupon-row input:focus { outline: none; border-color: var(--ink); }
+
+/* banners */
+.strip { background: var(--ink); color: var(--card); text-align: center; font-size: 0.85rem; font-weight: 600; padding: 8px 12px; }
+.strip a { color: inherit; text-decoration: underline; margin-left: 8px; }
+.hero-banner { position: relative; background: var(--ink) center / cover no-repeat; color: #fff; }
+.hero-banner .hero-banner-inner { padding-top: 56px; padding-bottom: 56px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-height: 260px; justify-content: center; }
+.hero-banner.has-image::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(0,0,0,.65), rgba(0,0,0,.1)); }
+.hero-banner .hero-banner-inner { position: relative; z-index: 2; }
+.hero-banner h2 { font-size: clamp(1.8rem, 4vw, 3rem); margin: 0; letter-spacing: -0.03em; text-transform: uppercase; }
+.hero-banner p { margin: 0; max-width: 520px; opacity: .9; }
+.admin-form-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

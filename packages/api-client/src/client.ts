@@ -177,6 +177,14 @@ export function createApiClient(opts: ClientOptions) {
         post<T.Cart & { skipped: string[] }>("/cart/preview", { items }, false),
     },
 
+    coupons: {
+      /** The discount a code gives on the signed-in customer's cart. */
+      check: (code: string) => post<T.CouponCheck>("/coupons/check", { code }),
+    },
+
+    /** Banners the home page shows right now. */
+    banners: () => get<T.PublicBanner[]>("/banners"),
+
     wishlist: {
       list: () => getAuth<{ items: T.WishlistCard[] }>("/wishlist"),
       add: (slug: string) => put<unknown>(`/wishlist/${encodeURIComponent(slug)}`),
@@ -191,7 +199,8 @@ export function createApiClient(opts: ClientOptions) {
     },
 
     orders: {
-      checkout: (addressId: string, paymentMethod: T.PaymentMethod) => post<T.Order>("/orders", { addressId, paymentMethod }),
+      checkout: (addressId: string, paymentMethod: T.PaymentMethod, couponCode?: string) =>
+        post<T.Order>("/orders", { addressId, paymentMethod, ...(couponCode ? { couponCode } : {}) }),
       list: (page = 1, limit = 10) => getAuth<T.Page<T.OrderSummary>>("/orders", { page, limit }),
       get: (number: string) => getAuth<T.Order>(`/orders/${encodeURIComponent(number)}`),
       cancel: (number: string) => post<T.Order>(`/orders/${encodeURIComponent(number)}/cancel`),
@@ -285,6 +294,14 @@ export function createApiClient(opts: ClientOptions) {
       payoutsCsv: (status: "APPROVED" | "PAID" = "APPROVED") => requestText(`/admin/payouts/export${toQueryString({ status })}`),
       decideRisk: (number: string, decision: "approve" | "reject", note?: string) =>
         post<T.AdminOrder>(`/admin/orders/${encodeURIComponent(number)}/risk`, { decision, note }),
+      coupons: () => getAuth<T.Coupon[]>("/admin/coupons"),
+      createCoupon: (input: T.CouponInput) => post<T.Coupon>("/admin/coupons", input),
+      updateCoupon: (id: string, input: T.CouponInput) => patch<T.Coupon>(`/admin/coupons/${encodeURIComponent(id)}`, input),
+      deleteCoupon: (id: string) => del<{ ok: boolean }>(`/admin/coupons/${encodeURIComponent(id)}`),
+      banners: () => getAuth<T.Banner[]>("/admin/banners"),
+      createBanner: (input: T.BannerInput) => post<T.Banner>("/admin/banners", input),
+      updateBanner: (id: string, input: T.BannerInput) => patch<T.Banner>(`/admin/banners/${encodeURIComponent(id)}`, input),
+      deleteBanner: (id: string) => del<{ ok: boolean }>(`/admin/banners/${encodeURIComponent(id)}`),
       blocklist: () => getAuth<T.BlockListEntry[]>("/admin/fraud/blocklist"),
       block: (input: T.BlockListInput) => post<T.BlockListEntry>("/admin/fraud/blocklist", input),
       unblock: (id: string) => del<{ ok: boolean }>(`/admin/fraud/blocklist/${encodeURIComponent(id)}`),
