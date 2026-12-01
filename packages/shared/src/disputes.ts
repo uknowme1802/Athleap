@@ -23,5 +23,8 @@ export const DISPUTE_OUTCOME_IDS = Object.keys(DISPUTE_OUTCOMES) as [DisputeOutc
 
 /** A customer can report a problem for this many days after the order was placed. */
 export const DISPUTE_WINDOW_DAYS = 60;
+/** The first report and a resolution note need a proper explanation. */
 export const DISPUTE_TEXT_MIN = 10;
+/** A reply in the conversation can be short ("OK", "Thanks"). */
+export const DISPUTE_MESSAGE_MIN = 2;
 export const DISPUTE_TEXT_MAX = 1000;

@@ -98,7 +98,12 @@ export default async function Home() {
           <div className="brand-row">
             {brands.data.map((b) => (
               <Link key={b.slug} href={`/shop?brand=${b.slug}`} className="brand-chip" style={{ borderColor: brandColor(b.slug) }}>
-                <span className="brand-dot" style={{ background: brandColor(b.slug) }}>{b.name[0]}</span>
+                {b.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={b.logoUrl} alt="" className="brand-logo" />
+                ) : (
+                  <span className="brand-dot" style={{ background: brandColor(b.slug) }}>{b.name[0]}</span>
+                )}
                 <span>
                   <strong>{b.name}</strong>
                   {b.tagline && <small className="muted">{b.tagline}</small>}

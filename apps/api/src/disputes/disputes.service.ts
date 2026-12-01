@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from "@prisma/client";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { DISPUTE_CATEGORY_IDS, DISPUTE_OUTCOME_IDS, DISPUTE_TEXT_MAX, DISPUTE_TEXT_MIN, DISPUTE_WINDOW_DAYS } from "@looma/shared";
+import { DISPUTE_CATEGORY_IDS, DISPUTE_MESSAGE_MIN, DISPUTE_OUTCOME_IDS, DISPUTE_TEXT_MAX, DISPUTE_TEXT_MIN, DISPUTE_WINDOW_DAYS } from "@looma/shared";
 import { NotificationsService } from "../notifications/notifications.service";
 import { RefundService } from "../payments/refund.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -12,8 +12,9 @@ type Tx = Prisma.TransactionClient;
 const text = z.string().trim().min(DISPUTE_TEXT_MIN, "Please tell us a little more").max(DISPUTE_TEXT_MAX);
 
 export const openDisputeBody = z.object({ category: z.enum(DISPUTE_CATEGORY_IDS), description: text });
-export const customerMessageBody = z.object({ body: text });
-export const staffMessageBody = z.object({ body: text, internal: z.boolean().default(false) });
+const message = z.string().trim().min(DISPUTE_MESSAGE_MIN, "Write a short message").max(DISPUTE_TEXT_MAX);
+export const customerMessageBody = z.object({ body: message });
+export const staffMessageBody = z.object({ body: message, internal: z.boolean().default(false) });
 export const disputeStatusBody = z.object({ status: z.literal("UNDER_REVIEW") });
 export const resolveBody = z.object({
   outcome: z.enum(DISPUTE_OUTCOME_IDS),
@@ -31,7 +32,7 @@ export const adminDisputesQuery = z.object({
 const ACTIVE = ["OPEN", "UNDER_REVIEW"] as const;
 
 const include = {
-  order: { select: { number: true, totalFils: true, status: true, paymentMethod: true, payments: { select: { id: true, method: true, status: true, amountFils: true, refunds: { select: { amountFils: true, status: true } } } } } },
+  order: { select: { number: true, totalFils: true, status: true, paymentMethod: true, address: { select: { fullName: true } }, payments: { select: { id: true, method: true, status: true, amountFils: true, refunds: { select: { amountFils: true, status: true } } } } } },
   user: { select: { id: true, name: true, phone: true, email: true } },
   assignedTo: { select: { id: true, name: true, phone: true } },
   resolvedBy: { select: { id: true, name: true, phone: true } },
@@ -69,7 +70,8 @@ function adminView(r: Row) {
   const { leftFils } = refundable(r);
   return {
     ...view(r, true),
-    customer: r.user,
+    // Not everyone sets a profile name, so fall back to the name they gave for delivery.
+    customer: { ...r.user, name: r.user.name ?? r.order.address.fullName },
     assignedTo: r.assignedTo,
     resolvedBy: r.resolvedBy,
     order: { number: r.order.number, status: r.order.status, paymentMethod: r.order.paymentMethod, totalFils: r.order.totalFils },

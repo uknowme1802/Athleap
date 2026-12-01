@@ -33,7 +33,8 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    "node_modules/.cache/next-alt/types/**/*.ts"
+    "node_modules/.cache/next-alt/types/**/*.ts",
+    "node_modules/.cache/next-alt2/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

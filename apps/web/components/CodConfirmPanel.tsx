@@ -11,7 +11,11 @@ export default function CodConfirmPanel({ order, onChanged }: { order: Order; on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
+  if (done && order.codConfirmation === "CONFIRMED") {
+    return <div className="notice" style={{ marginBottom: 16 }}><strong>Thank you, your order is confirmed.</strong> We will start preparing it now.</div>;
+  }
   if (order.codConfirmation !== "PENDING" || order.status !== "PLACED") return null;
 
   async function confirm(e: React.FormEvent) {
@@ -20,7 +24,9 @@ export default function CodConfirmPanel({ order, onChanged }: { order: Order; on
     setError(null);
     setInfo(null);
     try {
-      onChanged(await api().orders.confirmCod(order.number, code));
+      const updated = await api().orders.confirmCod(order.number, code);
+      setDone(true);
+      onChanged(updated);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);

@@ -65,14 +65,14 @@ export default function ImageUploader({
             </div>
           </div>
         ))}
-        {!full && (
+        {!full && !(max === 1 && value.length === 1) && (
           <button type="button" className="uploader-add" disabled={disabled || busy} onClick={() => input.current?.click()}>
-            {busy ? "Uploading…" : value.length === 0 || max > 1 ? "+ Add picture" : "Replace picture"}
+            {busy ? "Uploading…" : "+ Add picture"}
           </button>
         )}
       </div>
       {max === 1 && value.length === 1 && !busy && (
-        <button type="button" className="link-btn" disabled={disabled} onClick={() => input.current?.click()}>Replace picture</button>
+        <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} disabled={disabled} onClick={() => input.current?.click()}>Replace picture</button>
       )}
       <input ref={input} type="file" accept={TYPES.join(",")} multiple={max > 1} hidden onChange={(e) => void pick(e.target.files)} />
       <span className="muted small">JPG, PNG or WebP, up to {MAX_MB} MB. Pictures are resized and cleaned automatically.</span>

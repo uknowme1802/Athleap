@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { DISPUTE_CATEGORIES, DISPUTE_OUTCOMES, DISPUTE_TEXT_MIN, type DisputeOutcome } from "@looma/shared";
+import { DISPUTE_CATEGORIES, DISPUTE_MESSAGE_MIN, DISPUTE_OUTCOMES, DISPUTE_TEXT_MIN, type DisputeOutcome } from "@looma/shared";
 import type { AdminDispute } from "@looma/api-client";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
@@ -24,11 +24,13 @@ function DisputeView({ d, onChange }: { d: AdminDispute; onChange: () => void })
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState("");
   const [internal, setInternal] = useState(false);
-  const [outcome, setOutcome] = useState<DisputeOutcome>("REFUND");
+  const [outcome, setOutcome] = useState<DisputeOutcome>(d.refundableFils > 0 ? "REFUND" : "REPLACEMENT");
   const [refundAed, setRefundAed] = useState("");
   const [note, setNote] = useState("");
   const open = d.status === "OPEN" || d.status === "UNDER_REVIEW";
   const canRefund = d.refundableFils > 0;
+  // A closed report takes no more replies to the customer, only notes for staff.
+  const noteOnly = internal || !open;
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -100,7 +102,7 @@ function DisputeView({ d, onChange }: { d: AdminDispute; onChange: () => void })
         {d.messages.length === 0 && <p className="muted small" style={{ margin: 0 }}>No messages yet.</p>}
         {d.messages.map((m) => (
           <div key={m.id} className={"bubble " + (m.internal ? "internal" : m.from === "STAFF" ? "staff" : "mine")}>
-            <div className="muted small">{m.internal ? "Internal note" : m.from === "STAFF" ? `Athleap (${m.author})` : "Customer"} · {dateTime(m.at)}</div>
+            <div className="muted small">{m.internal ? `Internal note · ${m.author}` : m.from === "STAFF" ? "Athleap" : "Customer"} · {dateTime(m.at)}</div>
             {m.body}
           </div>
         ))}
@@ -109,15 +111,19 @@ function DisputeView({ d, onChange }: { d: AdminDispute; onChange: () => void })
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await api().admin.replyDispute(d.number, reply.trim(), internal);
+              await api().admin.replyDispute(d.number, reply.trim(), noteOnly);
               setReply("");
             });
           }}
         >
-          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={1000} placeholder={internal ? "Note for staff only. The customer will not see this." : "Reply to the customer"} aria-label="Message" style={{ padding: "10px 12px", border: "1.5px solid var(--line)", font: "inherit" }} />
+          <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={3} maxLength={1000} placeholder={noteOnly ? "Note for staff only. The customer will not see this." : "Reply to the customer"} aria-label="Message" style={{ padding: "10px 12px", border: "1.5px solid var(--line)", font: "inherit" }} />
           <div className="row-between wrap" style={{ gap: 8 }}>
-            <label className="check"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note (staff only)</label>
-            <button className="btn btn-ghost" disabled={busy || reply.trim().length < DISPUTE_TEXT_MIN || (!open && !internal)}>{internal ? "Save note" : "Send reply"}</button>
+            {open ? (
+              <label className="check"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal note (staff only)</label>
+            ) : (
+              <span className="muted small">This report is closed, so the customer cannot be sent more replies. You can still keep a note for staff.</span>
+            )}
+            <button className="btn btn-ghost" disabled={busy || reply.trim().length < DISPUTE_MESSAGE_MIN}>{noteOnly ? "Save note" : "Send reply"}</button>
           </div>
         </form>
       </div>
@@ -143,7 +149,7 @@ function DisputeView({ d, onChange }: { d: AdminDispute; onChange: () => void })
             </label>
           </div>
           {!canRefund && <p className="muted small" style={{ margin: 0 }}>Nothing has been paid on this order yet (or it is already fully refunded), so a refund is not available.</p>}
-          <div><button className="btn btn-primary" disabled={busy || note.trim().length < DISPUTE_TEXT_MIN || (outcome === "PARTIAL_REFUND" && !Number(refundAed))}>Resolve report</button></div>
+          <div><button className="btn btn-primary" disabled={busy || note.trim().length < DISPUTE_TEXT_MIN || (outcome === "PARTIAL_REFUND" && !Number(refundAed))}>Resolve report</button>{note.trim().length < DISPUTE_TEXT_MIN && <span className="muted small" style={{ marginLeft: 10 }}>Write what the customer is told to continue.</span>}</div>
         </form>
       )}
     </>

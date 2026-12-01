@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { DISPUTE_CATEGORIES, DISPUTE_CATEGORY_IDS, DISPUTE_TEXT_MIN, DISPUTE_WINDOW_DAYS } from "@looma/shared";
+import { DISPUTE_CATEGORIES, DISPUTE_CATEGORY_IDS, DISPUTE_MESSAGE_MIN, DISPUTE_TEXT_MIN, DISPUTE_WINDOW_DAYS } from "@looma/shared";
 import type { Dispute, DisputeStatus, Order } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
@@ -142,7 +142,7 @@ export default function DisputePanel({ order }: { order: Order }) {
                   aria-label="Add a message"
                   maxLength={1000}
                 />
-                <button className="btn btn-ghost" disabled={busy || (reply[d.number] ?? "").trim().length < DISPUTE_TEXT_MIN}>Send</button>
+                <button className="btn btn-ghost" disabled={busy || (reply[d.number] ?? "").trim().length < DISPUTE_MESSAGE_MIN}>Send</button>
               </form>
             )}
           </div>

@@ -95,7 +95,7 @@ export default function AdminBannersPage() {
             {data?.length === 0 && <tr><td colSpan={6} className="muted">No banners yet. The home page shows its default banner.</td></tr>}
             {data?.map((b) => (
               <tr key={b.id}>
-                <td><strong>{b.title}</strong>{b.subtitle && <div className="muted small">{b.subtitle}</div>}{b.linkUrl && <div className="muted small">{b.linkLabel ? `${b.linkLabel} → ` : ""}{b.linkUrl}</div>}</td>
+                <td>{b.imageUrl && /* eslint-disable-next-line @next/next/no-img-element */ <img src={b.imageUrl} alt="" className="banner-thumb" />}<strong>{b.title}</strong>{b.subtitle && <div className="muted small">{b.subtitle}</div>}{b.linkUrl && <div className="muted small">{b.linkLabel ? `${b.linkLabel} → ` : ""}{b.linkUrl}</div>}</td>
                 <td className="small">{b.placement === "HERO" ? "Big banner" : "Announcement bar"}</td>
                 <td className="small">{b.sortOrder}</td>
                 <td className="small">{b.startsAt ? dateTime(b.startsAt) : "Now"} to {b.endsAt ? dateTime(b.endsAt) : "no end"}</td>

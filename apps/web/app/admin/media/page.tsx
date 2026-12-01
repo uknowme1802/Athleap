@@ -25,7 +25,7 @@ export default function AdminMediaPage() {
 function Products() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const { data, error } = useLoad(() => api().catalog.products({ q: q || undefined, limit: 24 }), [q]);
+  const { data, error, reload } = useLoad(() => api().catalog.products({ q: q || undefined, limit: 24 }), [q]);
   const [picked, setPicked] = useState<ProductSummary | null>(null);
 
   return (
@@ -50,19 +50,21 @@ function Products() {
           ))}
         </div>
         <div className="media-edit">
-          {picked ? <ProductEditor key={picked.slug} product={picked} /> : <p className="muted">Pick a product to manage its pictures.</p>}
+          {picked ? <ProductEditor key={picked.slug} product={picked} onSaved={(urls) => { setPicked({ ...picked, images: urls }); reload(); }} /> : <p className="muted">Pick a product to manage its pictures.</p>}
         </div>
       </div>
     </>
   );
 }
 
-function ProductEditor({ product }: { product: ProductSummary }) {
+function ProductEditor({ product, onSaved }: { product: ProductSummary; onSaved: (urls: string[]) => void }) {
   const [urls, setUrls] = useState<string[]>(product.images);
   const [saved, setSaved] = useState(product.images);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dirty = urls.join("|") !== saved.join("|");
+  // "Saved." only describes what was saved: any later change clears it.
+  useEffect(() => setMsg(null), [urls]);
 
   async function save() {
     setBusy(true);
@@ -71,6 +73,7 @@ function ProductEditor({ product }: { product: ProductSummary }) {
       await api().admin.setProductImages(product.slug, urls);
       setSaved(urls);
       setMsg("Saved. The shop shows the new pictures within a minute.");
+      onSaved(urls);
     } catch (e) {
       setMsg(errorText(e));
     } finally {
@@ -92,7 +95,7 @@ function ProductEditor({ product }: { product: ProductSummary }) {
 }
 
 function Brands() {
-  const { data, error } = useLoad(() => api().catalog.brands(), []);
+  const { data, error, reload } = useLoad(() => api().catalog.brands(), []);
   const [picked, setPicked] = useState<string | null>(null);
   const brand = data?.find((b) => b.slug === picked) ?? null;
 
@@ -108,12 +111,12 @@ function Brands() {
           </button>
         ))}
       </div>
-      <div className="media-edit">{brand ? <BrandEditor key={brand.slug} brand={brand} /> : <p className="muted">Pick a brand to set its logo.</p>}</div>
+      <div className="media-edit">{brand ? <BrandEditor key={brand.slug} brand={brand} onSaved={reload} /> : <p className="muted">Pick a brand to set its logo.</p>}</div>
     </div>
   );
 }
 
-function BrandEditor({ brand }: { brand: Brand }) {
+function BrandEditor({ brand, onSaved }: { brand: Brand; onSaved: () => void }) {
   const [urls, setUrls] = useState<string[]>(brand.logoUrl ? [brand.logoUrl] : []);
   const [saved, setSaved] = useState<string[]>(brand.logoUrl ? [brand.logoUrl] : []);
   const [msg, setMsg] = useState<string | null>(null);
@@ -127,6 +130,7 @@ function BrandEditor({ brand }: { brand: Brand }) {
     try {
       await api().admin.setBrandLogo(brand.slug, urls[0] ?? null);
       setSaved(urls);
+      onSaved();
       setMsg("Saved.");
     } catch (e) {
       setMsg(errorText(e));
