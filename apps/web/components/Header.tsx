@@ -7,6 +7,7 @@ import type { Category } from "@looma/api-client";
 import { dirhams } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
 import { useStore } from "@/lib/store";
+import MobileMenu from "@/components/MobileMenu";
 
 function SearchBox() {
   const router = useRouter();
@@ -49,6 +50,7 @@ export default function Header({ categories }: { categories: Category[] }) {
         </div>
       </div>
       <div className="header-main container">
+        <MobileMenu categories={categories} />
         <Link href="/" className="logo" aria-label="Athleap home">
           athleap
         </Link>

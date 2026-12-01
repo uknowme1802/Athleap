@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Brand, Category, SearchResult } from "@looma/api-client";
 import { APPAREL_SIZES, GENDERS, SHOE_SIZES, SORTS } from "@/lib/constants";
@@ -24,30 +24,63 @@ export default function ShopView({
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // On a phone the filter panel works on a copy of the filters. Nothing changes on the page until Apply is tapped.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const sp = draft !== null ? new URLSearchParams(draft) : params;
 
-  const f = {
-    q: params.get("q") ?? "",
-    brand: list(params.get("brand")),
-    category: list(params.get("category")),
-    gender: list(params.get("gender")),
-    size: list(params.get("size")),
-    min: params.get("min") ?? "",
-    max: params.get("max") ?? "",
-    sale: params.get("sale") === "1",
-    express: params.get("express") === "1",
-    sort: params.get("sort") ?? "relevance",
-  };
+  const read = (p: URLSearchParams) => ({
+    q: p.get("q") ?? "",
+    brand: list(p.get("brand")),
+    category: list(p.get("category")),
+    gender: list(p.get("gender")),
+    size: list(p.get("size")),
+    min: p.get("min") ?? "",
+    max: p.get("max") ?? "",
+    sale: p.get("sale") === "1",
+    express: p.get("express") === "1",
+    sort: p.get("sort") ?? "relevance",
+  });
+  const countOf = (x: ReturnType<typeof read>) =>
+    x.brand.length + x.category.length + x.gender.length + x.size.length + (x.min ? 1 : 0) + (x.max ? 1 : 0) + (x.sale ? 1 : 0) + (x.express ? 1 : 0);
+  /** What is chosen in the panel (the draft while it is open). */
+  const f = read(sp);
+  /** What the page is actually showing. */
+  const applied = read(params);
 
   /** Changing a filter goes back to page 1 and asks the server for fresh results. */
   const update = (key: string, value: string | null) => {
-    const next = new URLSearchParams(params.toString());
+    const next = new URLSearchParams(sp.toString());
     if (value === null || value === "") next.delete(key);
     else next.set(key, value);
     if (key !== "page") next.delete("page");
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    if (draft !== null) setDraft(next.toString());
+    else router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  const openPanel = () => {
+    setDraft(params.toString());
+    setFormKey((k) => k + 1);
+    setOpen(true);
+  };
+  const closePanel = () => {
+    setDraft(null);
+    setOpen(false);
+  };
+  const applyPanel = () => {
+    const query = new URLSearchParams(draft ?? params.toString());
+    query.delete("page");
+    router.replace(`${pathname}?${query.toString()}`, { scroll: false });
+    closePanel();
+  };
+  const clearAll = () => {
+    const q = f.q ? `?q=${encodeURIComponent(f.q)}` : "";
+    if (draft !== null) {
+      setDraft(q.slice(1));
+      setFormKey((k) => k + 1);
+    } else router.replace(pathname + q);
   };
   const toggle = (key: string, value: string) => {
-    const cur = list(params.get(key));
+    const cur = list(sp.get(key));
     update(key, (cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value]).join(","));
   };
   const goToPage = (n: number) => {
@@ -57,10 +90,21 @@ export default function ShopView({
     return `${pathname}?${next.toString()}`;
   };
 
+  // While the filter panel covers the screen on a phone, the page behind it does not scroll.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
   const brandName = (slug: string) => brands.find((b) => b.slug === slug)?.name ?? slug;
   const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug;
 
   const title = (() => {
+    const f = applied;
     if (f.q) return `Results for “${f.q}”`;
     const parts: string[] = [];
     if (f.gender.length === 1) parts.push((GENDERS.find((g) => g.id === f.gender[0])?.name ?? f.gender[0]) + "'s");
@@ -70,8 +114,8 @@ export default function ShopView({
     return parts.length ? parts.join(" ") : "All products";
   })();
 
-  const activeCount =
-    f.brand.length + f.category.length + f.gender.length + f.size.length + (f.min ? 1 : 0) + (f.max ? 1 : 0) + (f.sale ? 1 : 0) + (f.express ? 1 : 0);
+  const activeCount = countOf(applied);
+  const panelCount = countOf(f);
   const pages = Math.max(1, Math.ceil(result.total / result.limit));
   const count = (facet: string, key: string) => result.facets[facet]?.[key];
 
@@ -83,7 +127,7 @@ export default function ShopView({
           <span className="muted">{result.total} items</span>
         </div>
         <div className="shop-tools">
-          <button className="btn btn-ghost show-sm" onClick={() => setOpen(true)}>
+          <button className="btn btn-ghost show-sm" onClick={openPanel}>
             Filters{activeCount ? ` (${activeCount})` : ""}
           </button>
           <label className="sort">
@@ -99,10 +143,10 @@ export default function ShopView({
         <aside className={"filters" + (open ? " open" : "")}>
           <div className="filters-head show-sm">
             <strong>Filters</strong>
-            <button className="link-btn" onClick={() => setOpen(false)}>Done</button>
+            <button className="link-btn" onClick={closePanel}>Close</button>
           </div>
-          {activeCount > 0 && (
-            <button className="link-btn" onClick={() => router.replace(pathname + (f.q ? `?q=${encodeURIComponent(f.q)}` : ""))}>
+          {panelCount > 0 && (
+            <button className="link-btn" onClick={clearAll}>
               Clear all filters
             </button>
           )}
@@ -137,15 +181,19 @@ export default function ShopView({
           </FilterGroup>
           <FilterGroup title="Price">
             <div className="price-row">
-              <input type="number" min={0} placeholder="Min" defaultValue={f.min} onBlur={(e) => update("min", e.target.value)} />
+              <input key={"min" + formKey} type="number" min={0} placeholder="Min" defaultValue={f.min} onChange={draft !== null ? (e) => update("min", e.target.value) : undefined} onBlur={draft === null ? (e) => update("min", e.target.value) : undefined} />
               <span>–</span>
-              <input type="number" min={0} placeholder="Max" defaultValue={f.max} onBlur={(e) => update("max", e.target.value)} />
+              <input key={"max" + formKey} type="number" min={0} placeholder="Max" defaultValue={f.max} onChange={draft !== null ? (e) => update("max", e.target.value) : undefined} onBlur={draft === null ? (e) => update("max", e.target.value) : undefined} />
             </div>
           </FilterGroup>
           <FilterGroup title="Deals and delivery">
             <Check label="On sale" checked={f.sale} onChange={() => update("sale", f.sale ? null : "1")} />
             <Check label="Leap delivery" checked={f.express} onChange={() => update("express", f.express ? null : "1")} />
           </FilterGroup>
+          <div className="filters-apply show-sm">
+            <button className="btn btn-ghost" onClick={closePanel}>Cancel</button>
+            <button className="btn btn-primary" onClick={applyPanel}>Apply filters{panelCount ? ` (${panelCount})` : ""}</button>
+          </div>
         </aside>
 
         <section>

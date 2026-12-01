@@ -442,7 +442,7 @@ h2 { font-size: 1.5rem; }
 @media (prefers-reduced-motion: reduce) { .dialog-backdrop, .dialog { animation: none; } }
 
 /* smoother page changes */
-.page-enter { animation: page-in 0.22s ease-out both; }
+.page-enter { animation: page-in 0.22s ease-out; }
 /* Opacity only: a transform here would turn the page into the containing block for every fixed-position child. */
 @keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 
@@ -601,3 +601,46 @@ a.stat:hover { border-color: var(--warm-bright); background: var(--warm); }
 }
 
 .plain-list { margin: 0; padding-left: 18px; }
+
+/* ===== Mobile menu: the hamburger button and its drawer, for screens up to 900px wide ===== */
+.menu-btn { display: none; align-items: center; justify-content: center; width: 42px; height: 42px; margin-left: -8px; background: transparent; border: 0; color: var(--ink); padding: 0; flex: none; }
+.menu-btn:hover { background: var(--panel); }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 110; background: rgba(0, 0, 0, 0.55); animation: fade-in 0.15s ease-out; }
+.drawer { position: absolute; top: 0; bottom: 0; left: 0; width: min(340px, 88vw); background: #fff; display: flex; flex-direction: column; animation: drawer-in 0.2s ease-out; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 10px 20px; border-bottom: 1px solid var(--line); flex: none; }
+.drawer-head .menu-btn { display: inline-flex; margin: 0; }
+.drawer-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding-bottom: 24px; }
+.drawer-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px 20px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font: inherit; font-weight: 800; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); }
+.drawer-row:hover, .drawer-row:focus-visible { background: var(--panel); }
+.drawer-row.sale-link { color: var(--sale); }
+.chev { transition: transform 0.15s; flex: none; }
+.chev.up { transform: rotate(180deg); }
+.drawer-sub { display: flex; flex-direction: column; background: var(--warm); border-bottom: 1px solid var(--line); padding: 6px 0 10px; }
+.drawer-sub a { padding: 10px 20px 10px 32px; font-size: 0.92rem; }
+.drawer-sub a:hover, .drawer-sub a:focus-visible { background: var(--warm-2); }
+.drawer-label { padding: 12px 20px 4px 32px; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.drawer-more { display: flex; flex-direction: column; margin-top: 8px; }
+.drawer-more a { padding: 12px 20px; font-size: 0.9rem; color: var(--ink-2); }
+.drawer-more a:hover, .drawer-more a:focus-visible { background: var(--panel); color: var(--ink); }
+@keyframes drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+@media (max-width: 900px) {
+  .menu-btn { display: inline-flex; }
+  .catnav { display: none; }
+  .utilbar { display: none; }
+  .header-main { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer-backdrop { animation: none; } }
+
+/* The filter panel on a phone slides in from the left and slides back when closed */
+@media (max-width: 900px) {
+  .filters { display: block; position: fixed; inset: 0; z-index: 50; max-height: none; overflow-y: auto; background: #fff; border: 0; transform: translateX(-100%); visibility: hidden; transition: transform 0.22s ease-out, visibility 0s linear 0.22s; }
+  .filters.open { transform: none; visibility: visible; transition: transform 0.22s ease-out; }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .filters, .filters.open { transition: none; } }
+
+/* the Apply bar stays at the bottom of the filter panel on a phone */
+.filters-apply { display: none; }
+@media (max-width: 900px) {
+  .filters-apply { display: flex; gap: 10px; position: sticky; bottom: 0; margin: 12px -16px -14px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--line); }
+  .filters-apply .btn { flex: 1; justify-content: center; padding: 14px 12px; }
+}
