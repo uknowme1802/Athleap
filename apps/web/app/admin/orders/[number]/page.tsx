@@ -171,7 +171,7 @@ function OrderView({ order, onChange }: { order: AdminOrder; onChange: () => voi
 
       <h3>Parcels</h3>
       {order.parcels.map((p) => (
-        <Parcel key={p.id} parcel={p} orderOpen={["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED"].includes(order.status) && order.cancellation?.status !== "REQUESTED"} busy={busy}
+        <Parcel key={p.id} parcel={p} orderOpen={["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED"].includes(order.status) && order.cancellation?.status !== "REQUESTED" && order.cod?.status !== "PENDING" && !(order.risk.status === "REVIEW")} busy={busy}
           onMove={(update) => run(() => api().admin.updateParcel(order.number, p.id, update))}
           onBook={(service) => run(() => api().admin.bookCourier(order.number, p.id, service))}
           onSimulate={(status) => run(() => api().admin.simulateShipment(p.shipment!.id, status))}

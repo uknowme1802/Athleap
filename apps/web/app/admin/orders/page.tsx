@@ -44,7 +44,7 @@ function Orders() {
           setQ(text.trim());
         }}
       >
-        <div className="form-grid" style={{ gridTemplateColumns: "minmax(180px, 1fr) auto auto auto minmax(220px, 2fr)", flex: 1 }}>
+        <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", flex: 1, alignItems: "end" }}>
           <label>
             Status
             <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value as OrderStatus | ""); }}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { errorText } from "@/lib/store";
 
@@ -13,7 +13,11 @@ function safeNext(next: string | null): string {
 function SignInForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next"));
-  const { requestCode, verifyCode } = useAuth();
+  const { requestCode, verifyCode, signedIn } = useAuth();
+  // Already signed in: nothing to do here.
+  useEffect(() => {
+    if (signedIn) router.replace(next);
+  }, [signedIn, router, next]);
   const [step, setStep] = useState<"phone" | "code">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");

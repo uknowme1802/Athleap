@@ -689,3 +689,18 @@ a.stat:hover { border-color: var(--warm-bright); background: var(--warm); }
 .banner-thumb { display: block; width: 96px; height: 40px; object-fit: cover; margin-bottom: 4px; background: var(--panel); }
 .table td .tag + .tag { margin-left: 4px; }
 .table td.status-cell { white-space: normal; }
+
+/* admin nav wraps on a wide screen instead of hiding tabs; filter rows and status cells wrap */
+nav.tabs[aria-label="Admin sections"] { flex-wrap: wrap; overflow-x: visible; row-gap: 0; }
+@media (max-width: 820px) { nav.tabs[aria-label="Admin sections"] { flex-wrap: nowrap; overflow-x: auto; } }
+.table td:has(.tag + .tag) { white-space: normal; min-width: 150px; }
+.table td .tag { margin: 1px 4px 1px 0; }
+.header-icons { align-items: center; }
+.account-menu summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.account-menu summary::-webkit-details-marker { display: none; }
+@media (max-width: 520px) {
+  .code-row input { flex: 1; width: auto; min-width: 0; }
+  .code-row .btn { flex: 1; }
+}
+/* on a phone the filter panel ends at the Apply bar, with nothing showing underneath */
+@media (max-width: 900px) { .filters { padding-bottom: 0; } .filters-apply { margin-bottom: 0; } }

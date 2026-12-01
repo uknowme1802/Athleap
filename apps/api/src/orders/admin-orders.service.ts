@@ -105,7 +105,7 @@ export class AdminOrdersService {
         _sum: { totalFils: true },
         _count: { _all: true },
       }),
-      this.db.order.count({ where: { placedAt: { gte: startOfToday() } } }),
+      this.db.order.count({ where: { placedAt: { gte: startOfToday() }, status: { in: ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED"] } } }),
     ]);
     const orders: Record<string, number> = {};
     for (const r of byStatus) orders[r.status] = r._count._all;

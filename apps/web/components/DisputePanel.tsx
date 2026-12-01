@@ -44,7 +44,8 @@ export default function DisputePanel({ order }: { order: Order }) {
     void load();
   }, [load]);
 
-  const reportable = order.status !== "PENDING_PAYMENT" && order.status !== "CANCELLED";
+  // Once something has shipped there is something to report (not received, damaged, wrong item).
+  const reportable = order.parcels.some((p) => p.status === "SHIPPED" || p.status === "DELIVERED" || p.status === "RETURNED");
   if (!list) return error ? <div className="error">{error}</div> : null;
   const active = list.some((d) => d.status === "OPEN" || d.status === "UNDER_REVIEW");
   if (!reportable && list.length === 0) return null;

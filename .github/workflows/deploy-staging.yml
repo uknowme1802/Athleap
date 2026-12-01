@@ -1,16 +1,14 @@
 name: Deploy staging
 
-# Runs after CI passes on main (or by hand). Builds the API image, runs database migrations,
-# rolls the API service, then deploys the website to Vercel.
+# Manual only: start it from the Actions tab ("Run workflow") once staging exists. It used to run
+# after every green CI run on main, but staging is not set up yet, so it failed on every push.
+# Builds the API image, runs database migrations, rolls the API service, then deploys the
+# website to Vercel. To run it automatically again, add back a `workflow_run` trigger on CI.
 #
 # One-time setup is described in infra/README.md: the AWS role, the repository variables and
 # the Vercel secrets used below.
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -30,14 +28,13 @@ env:
 
 jobs:
   api:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment: staging
     outputs:
       sha: ${{ steps.ref.outputs.sha }}
     steps:
       - id: ref
-        run: echo "sha=${{ github.event.workflow_run.head_sha || github.sha }}" >> "$GITHUB_OUTPUT"
+        run: echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
