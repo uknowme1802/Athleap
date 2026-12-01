@@ -1,5 +1,6 @@
 "use client";
 
+import LogoMark from "./LogoMark";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -52,6 +53,7 @@ export default function Header({ categories }: { categories: Category[] }) {
       <div className="header-main container">
         <MobileMenu categories={categories} />
         <Link href="/" className="logo" aria-label="Athleap home">
+          <LogoMark size={34} />
           athleap
         </Link>
         <Suspense fallback={<div className="search" />}>
