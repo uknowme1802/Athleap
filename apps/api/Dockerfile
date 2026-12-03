@@ -41,4 +41,5 @@ USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:4000/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "dist/main.js"]
+# With RUN_MIGRATIONS=true (free hosts that have no one-off task) pending migrations are applied before start.
+CMD ["sh", "-c", "if [ \"$RUN_MIGRATIONS\" = \"true\" ]; then node_modules/.bin/prisma migrate deploy || exit 1; fi; exec node dist/main.js"]

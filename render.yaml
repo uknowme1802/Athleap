@@ -7,9 +7,10 @@ services:
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /v1/health
-    # Apply database migrations, then start the API.
-    dockerCommand: sh -c "node_modules/.bin/prisma migrate deploy && node dist/main.js"
     envVars:
+      # Apply pending database migrations each time the API starts.
+      - key: RUN_MIGRATIONS
+        value: "true"
       - key: NODE_ENV
         value: production
       - key: API_PORT
