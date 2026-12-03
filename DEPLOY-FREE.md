@@ -26,7 +26,8 @@ This is fine for showing the site, not for real customers.
 ## 2. Images (Cloudflare R2)
 1. R2 -> create bucket `athleap-images`; Settings -> enable the public `r2.dev` URL.
 2. Manage API tokens -> create a token with Object Read & Write. Note the access key id and secret.
-3. Values you will need: endpoint `https://<account-id>.r2.cloudflarestorage.com`, public URL `https://pub-xxxx.r2.dev`.
+3. R2 needs `S3_REGION=auto` (the blueprint sets it; for a local `.env` add it yourself).
+4. Values you will need: endpoint `https://<account-id>.r2.cloudflarestorage.com`, public URL `https://pub-xxxx.r2.dev`.
 
 Skipping R2 works, but uploaded pictures vanish whenever Render restarts the API.
 
