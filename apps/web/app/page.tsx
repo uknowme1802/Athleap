@@ -67,7 +67,7 @@ export default async function Home() {
           {[
             { id: "men", label: "Men", c: "#111111" },
             { id: "women", label: "Women", c: "#3a3a3a" },
-            { id: "kids", label: "Kids", c: "#777777" },
+            { id: "kids", label: "Kids", c: "#5c5c5c" },
           ].map((g) => (
             <Link key={g.id} href={`/shop?gender=${g.id}`} className="gender-tile" style={{ background: g.c }}>
               <span>{g.label}</span>

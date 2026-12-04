@@ -704,3 +704,21 @@ nav.tabs[aria-label="Admin sections"] { flex-wrap: wrap; overflow-x: visible; ro
 }
 /* on a phone the filter panel ends at the Apply bar, with nothing showing underneath */
 @media (max-width: 900px) { .filters { padding-bottom: 0; } .filters-apply { margin-bottom: 0; } }
+
+/* ===== Polish pass (design detector + live test findings) ===== */
+/* Short pages: the footer sits at the bottom of the window instead of leaving a white strip under it */
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body > main { flex: 1 0 auto; }
+/* Count badges sit on the icon's corner, clear of the label */
+.badge { top: -7px; left: 11px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 0.64rem; line-height: 1; border-radius: 8px; box-shadow: 0 0 0 2px var(--card); }
+/* Contrast: placeholder text and small labels meet 4.5:1 */
+.search input::placeholder, input::placeholder, textarea::placeholder { color: #666; opacity: 1; }
+/* Small functional labels stay legible */
+.express { font-size: 0.72rem; padding: 3px 8px; }
+/* Brand cards: a coloured top rule on square corners, not a rounded card with a stripe */
+.brand-card { border-radius: 0; }
+/* No one-word last lines, balanced headings */
+p, li, .muted { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }
+/* footer: the description line has no extra top margin, so all four columns start level */
+.footer-grid p { margin: 0 0 6px; }
