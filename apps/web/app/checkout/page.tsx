@@ -10,6 +10,7 @@ import { EMIRATES } from "@/lib/constants";
 import { aed, dirhams } from "@/lib/format";
 import { errorText, useStore } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import { ListSkeleton } from "@/components/Skeleton";
 
 export default function CheckoutPage() {
   return (
@@ -71,7 +72,7 @@ function Checkout() {
     };
   }, []);
 
-  if (!ready || addresses === null || !options || !method) return <div className="container section">Loading…</div>;
+  if (!ready || addresses === null || !options || !method) return <ListSkeleton rows={2} />;
 
   if (cart.lines.length === 0)
     return (

@@ -5,6 +5,7 @@ import type { AdminBrandRequest } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { Pager, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 
@@ -20,7 +21,7 @@ export default function AdminBrandRequests() {
         <table className="table">
           <thead><tr><th>Brand</th><th>Seller</th><th>Proof</th><th /></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={4} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={4} />}
             {data?.items.length === 0 && <tr><td colSpan={4} className="muted">No requests waiting.</td></tr>}
             {data?.items.map((r) => <Row key={r.id} request={r} onDone={reload} />)}
           </tbody>

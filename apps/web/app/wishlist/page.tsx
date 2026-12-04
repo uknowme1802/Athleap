@@ -6,6 +6,7 @@ import type { ProductSummary } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import ProductCard from "@/components/ProductCard";
+import { ShopSkeleton } from "@/components/Skeleton";
 
 export default function WishlistPage() {
   const { ready, wishlist } = useStore();
@@ -30,7 +31,7 @@ export default function WishlistPage() {
     };
   }, [ready, key]);
 
-  if (!ready || (items === null && !failed)) return <div className="container section">Loading…</div>;
+  if (!ready || (items === null && !failed)) return <ShopSkeleton />;
   const shown = (items ?? []).filter((p) => wishlist.includes(p.slug));
   const hidden = wishlist.length - shown.length;
 

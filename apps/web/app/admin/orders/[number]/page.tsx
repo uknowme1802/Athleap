@@ -11,6 +11,7 @@ import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { StatusTag, dateTime, humanise, useLoad } from "../../ui";
 import { openShipmentLabel } from "@/lib/invoices";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 /** What the next button on a parcel says, and the status it moves the parcel to. */
 const NEXT_STEP: Record<string, { to: ParcelUpdate["status"]; label: string } | undefined> = {
@@ -24,7 +25,7 @@ export default function AdminOrderPage({ params }: { params: Promise<{ number: s
   const { number } = use(params);
   const { data, error, reload } = useLoad(() => api().admin.order(number), [number]);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
   return <OrderView order={data} onChange={reload} />;
 }
 

@@ -8,6 +8,7 @@ import { aed } from "@/lib/format";
 import { openShipmentLabel } from "@/lib/invoices";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, dateTime, humanise, useLoad } from "../ui";
+import { PanelSkeleton, SkeletonRows } from "@/components/Skeleton";
 
 type Tab = "shipments" | "cash" | "history";
 const LIMIT = 25;
@@ -80,7 +81,7 @@ function Shipments() {
         <table className="table">
           <thead><tr><th>Tracking</th><th>Order</th><th>Seller</th><th>To</th><th>Cash to collect</th><th>Status</th><th /></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">No shipments match.</td></tr>}
             {data?.items.map((s) => (
               <tr key={s.id}>
@@ -104,7 +105,7 @@ function Shipments() {
 function Cash() {
   const { data, error, reload } = useLoad(() => api().admin.codOverview(), []);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
   if (data.couriers.length === 0) return <p className="muted">No cash on delivery parcels have been booked with a courier yet.</p>;
   return (
     <>
@@ -208,7 +209,7 @@ function History() {
         <table className="table">
           <thead><tr><th>Received</th><th>Courier</th><th>Parcels</th><th>Expected</th><th>Received</th><th>Difference</th><th>Reference</th></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">No cash has been recorded yet.</td></tr>}
             {data?.items.map((r) => (
               <tr key={r.id}>

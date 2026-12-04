@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { RETURN_REASON_TEXT } from "@/components/ReturnPanel";
 import { Pager, StatusTag, Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 type Filter = ReturnStatus | "ALL";
@@ -35,7 +36,7 @@ export default function AdminReturns() {
             <tr><th>Asked</th><th>Order</th><th>Customer</th><th>Seller</th><th>Items</th><th>Reason</th><th>Refunded</th><th>Status</th></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={8} />}
             {data?.items.length === 0 && <tr><td colSpan={8} className="muted">No returns here.</td></tr>}
             {data?.items.map((r) => (
               <tr key={r.id}>

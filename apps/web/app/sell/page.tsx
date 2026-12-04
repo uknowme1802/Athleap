@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aedExact, Dirham } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import { PageSkeleton, SkeletonRows } from "@/components/Skeleton";
 
 const toFils = (aedAmount: string) => Math.round(Number(aedAmount) * 100);
 
@@ -40,7 +41,7 @@ function SellerCentre() {
   useEffect(() => void load(), [load]);
 
   if (error) return <div className="container section"><div className="error">{error}</div></div>;
-  if (seller === undefined) return <div className="container section">Loading…</div>;
+  if (seller === undefined) return <PageSkeleton />;
   if (seller === null) return <Apply onDone={load} />;
   if (seller.status === "PENDING") {
     return (
@@ -272,7 +273,7 @@ function Payouts() {
             <tr><th>Up to</th><th>Sales</th><th>Commission</th><th>Refunds</th><th>Paid to you</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.filter((p) => p.status !== "DRAFT").length === 0 && <tr><td colSpan={7} className="muted">No statements yet.</td></tr>}
             {data?.items.map((p) => (
               <tr key={p.id}>

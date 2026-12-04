@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aedExact as aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 type Filter = PayoutStatus | "ALL";
@@ -98,7 +99,7 @@ export default function AdminPayouts() {
             <tr><th>Seller</th><th>Up to</th><th>Sales</th><th>Commission</th><th>Refunds</th><th>To pay</th><th>Status</th></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">No statements here.</td></tr>}
             {data?.items.map((p) => (
               <tr key={p.id}>

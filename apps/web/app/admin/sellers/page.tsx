@@ -6,6 +6,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 const TABS: { id: SellerStatus; label: string }[] = [
@@ -30,7 +31,7 @@ export default function AdminSellers() {
             <tr><th>Seller</th><th>Trade licence</th><th>VAT no.</th><th>Listings</th><th>Applied</th><th>Commission</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={8} />}
             {data?.items.length === 0 && <tr><td colSpan={8} className="muted">No sellers here.</td></tr>}
             {data?.items.map((s) => <Row key={s.id} seller={s} onDone={reload} />)}
           </tbody>

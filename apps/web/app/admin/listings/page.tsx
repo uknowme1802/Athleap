@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 const TABS: { id: OfferStatus; label: string }[] = [
@@ -32,7 +33,7 @@ export default function AdminListings() {
             <tr><th>Product</th><th>SKU</th><th>Seller</th><th>Price</th><th>Stock</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">Nothing here.</td></tr>}
             {data?.items.map((o) => <Row key={o.id} offer={o} onDone={reload} />)}
           </tbody>

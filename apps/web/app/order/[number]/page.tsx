@@ -13,6 +13,7 @@ import DisputePanel from "@/components/DisputePanel";
 import InvoicePanel from "@/components/InvoicePanel";
 import ReturnPanel from "@/components/ReturnPanel";
 import TrackingPanel from "@/components/TrackingPanel";
+import { ListSkeleton } from "@/components/Skeleton";
 
 const STATUS_TEXT: Record<string, string> = {
   PENDING_PAYMENT: "Waiting for payment",
@@ -73,7 +74,7 @@ function OrderView({ number }: { number: string }) {
         <Link href="/orders" className="btn btn-primary">My orders</Link>
       </div>
     );
-  if (!order) return <div className="container section">{error ? <div className="error">{error}</div> : "Loading…"}</div>;
+  if (!order) return error ? <div className="container section"><div className="error">{error}</div></div> : <ListSkeleton />;
 
   const placed = order.status !== "CANCELLED" && order.status !== "PENDING_PAYMENT";
   // The "thanks" welcome is for a fresh order; later visits just show where it is.

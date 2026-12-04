@@ -6,6 +6,7 @@ import { DISPUTE_CATEGORIES } from "@looma/shared";
 import type { DisputeStatus } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { Pager, StatusTag, Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 type Filter = DisputeStatus | "ACTIVE" | "ALL";
@@ -38,7 +39,7 @@ export default function AdminDisputes() {
         <table className="table">
           <thead><tr><th>Reported</th><th>Report</th><th>Order</th><th>Customer</th><th>Problem</th><th>Messages</th><th>Status</th></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">Nothing here.</td></tr>}
             {data?.items.map((d) => (
               <tr key={d.number}>

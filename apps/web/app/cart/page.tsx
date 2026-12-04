@@ -7,12 +7,13 @@ import type { CartLine } from "@looma/api-client";
 import { aed } from "@/lib/format";
 import { errorText, useStore } from "@/lib/store";
 import ProductImage from "@/components/ProductImage";
+import { ListSkeleton } from "@/components/Skeleton";
 
 export default function CartPage() {
   const { ready, cart, setQty, removeFromCart, toggleWishlist, wishlist } = useStore();
   const [error, setError] = useState<string | null>(null);
 
-  if (!ready) return <div className="container section">Loading…</div>;
+  if (!ready) return <ListSkeleton />;
 
   if (cart.lines.length === 0)
     return (

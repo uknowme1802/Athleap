@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { aedExact as aed, aedExactText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { StatusTag, dateTime, useLoad } from "../../ui";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 const field = { padding: "10px 12px", borderRadius: 10, border: "1.5px solid var(--line)" } as const;
 
@@ -17,7 +18,7 @@ export default function AdminPayoutPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const { data, error, reload } = useLoad(() => api().admin.payout(id), [id]);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
   return <PayoutView p={data} onChange={reload} />;
 }
 

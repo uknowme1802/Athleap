@@ -722,3 +722,24 @@ p, li, .muted { text-wrap: pretty; }
 h1, h2, h3 { text-wrap: balance; }
 /* footer: the description line has no extra top margin, so all four columns start level */
 .footer-grid p { margin: 0 0 6px; }
+
+/* ===== Skeleton screens: grey shapes that hold the page layout while data loads ===== */
+.skeleton-card { background: var(--card); box-shadow: var(--shadow); padding-bottom: 14px; }
+.skeleton-card-text { padding: 12px 12px 0; }
+.skeleton-shop { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--gutter, 24px); margin-top: 24px; align-items: start; }
+.skeleton-filters { display: flex; flex-direction: column; gap: 26px; }
+.skeleton-pdp { display: grid; grid-template-columns: 1.15fr 1fr; gap: 36px; align-items: start; }
+.skeleton-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.skeleton-thumbs .skeleton { aspect-ratio: 1; }
+.skeleton-sizes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+.skeleton-sizes .skeleton { height: 44px; }
+.skeleton-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+.skeleton-rows { display: flex; flex-direction: column; gap: 14px; }
+.skeleton-row { display: flex; gap: 16px; background: var(--card); padding: 14px; box-shadow: var(--shadow); }
+.skeleton-thumb { width: 84px; height: 84px; flex: none; }
+.skeleton-box { background: var(--card); padding: 20px; box-shadow: var(--shadow); }
+@media (max-width: 900px) {
+  .skeleton-shop { grid-template-columns: 1fr; }
+  .skeleton-filters { display: none; }
+  .skeleton-pdp, .skeleton-split { grid-template-columns: 1fr; gap: 20px; }
+}

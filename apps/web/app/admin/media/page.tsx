@@ -7,6 +7,7 @@ import ProductImage from "@/components/ProductImage";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { Tabs, useLoad } from "../ui";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 type Tab = "products" | "brands";
 
@@ -37,7 +38,7 @@ function Products() {
       {error && <div className="error">{error}</div>}
       <div className="media-layout">
         <div className="media-list">
-          {!data && !error && <p className="muted">Loading…</p>}
+          {!data && !error && <PanelSkeleton />}
           {data?.items.length === 0 && <p className="muted">No products found.</p>}
           {data?.items.map((p) => (
             <button key={p.slug} className={"media-row" + (picked?.slug === p.slug ? " on" : "")} onClick={() => setPicked(p)}>
@@ -103,7 +104,7 @@ function Brands() {
     <div className="media-layout" style={{ marginTop: 12 }}>
       <div className="media-list">
         {error && <div className="error">{error}</div>}
-        {!data && !error && <p className="muted">Loading…</p>}
+        {!data && !error && <PanelSkeleton />}
         {data?.map((b) => (
           <button key={b.slug} className={"media-row" + (picked === b.slug ? " on" : "")} onClick={() => setPicked(b.slug)}>
             <span className="media-thumb">{b.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={b.logoUrl} alt="" /> : <span className="muted small">None</span>}</span>

@@ -7,13 +7,14 @@ import type { OrderStatus } from "@looma/api-client";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { Pager, StatusTag, dateTime, humanise, useLoad } from "../ui";
+import { PanelSkeleton, SkeletonRows } from "@/components/Skeleton";
 
 const STATUSES: OrderStatus[] = ["PLACED", "CONFIRMED", "PARTIALLY_SHIPPED", "SHIPPED", "DELIVERED", "CANCELLED", "PENDING_PAYMENT"];
 const LIMIT = 25;
 
 export default function AdminOrdersPage() {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<PanelSkeleton />}>
       <Orders />
     </Suspense>
   );
@@ -79,7 +80,7 @@ function Orders() {
             <tr><th>Order</th><th>Placed</th><th>Customer</th><th>Sellers</th><th>Payment</th><th>Total</th><th>Status</th></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={7} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={7} />}
             {data?.items.length === 0 && <tr><td colSpan={7} className="muted">No orders match.</td></tr>}
             {data?.items.map((o) => (
               <tr key={o.number}>

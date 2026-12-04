@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText, useStore } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import { ListSkeleton } from "@/components/Skeleton";
 
 export default function PayPage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = use(params);
@@ -90,7 +91,7 @@ function Pay({ number }: { number: string }) {
         <Link href="/orders" className="btn btn-primary">My orders</Link>
       </div>
     );
-  if (!session) return <div className="container section">{error ? <div className="error">{error}</div> : "Loading…"}</div>;
+  if (!session) return error ? <div className="container section"><div className="error">{error}</div></div> : <ListSkeleton />;
 
   if (session.status === "PAID") return <div className="container section">Payment received. Taking you to your order…</div>;
 

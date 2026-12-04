@@ -9,6 +9,7 @@ import { aed, aedText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { RETURN_REASON_TEXT } from "@/components/ReturnPanel";
 import { StatusTag, dateTime, useLoad } from "../../ui";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 const field = { padding: "10px 12px", borderRadius: 10, border: "1.5px solid var(--line)" } as const;
 
@@ -16,7 +17,7 @@ export default function AdminReturnPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const { data, error, reload } = useLoad(() => api().admin.returnRequest(id), [id]);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
   return <ReturnView ret={data} onChange={reload} />;
 }
 

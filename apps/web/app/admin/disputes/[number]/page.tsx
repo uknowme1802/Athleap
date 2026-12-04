@@ -9,12 +9,13 @@ import { api } from "@/lib/api";
 import { aed, aedText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { StatusTag, dateTime, humanise, useLoad } from "../../ui";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 export default function AdminDisputePage({ params }: { params: Promise<{ number: string }> }) {
   const { number } = use(params);
   const { data, error, reload } = useLoad(() => api().admin.dispute(number), [number]);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
   return <DisputeView d={data} onChange={reload} />;
 }
 

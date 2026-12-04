@@ -4,6 +4,7 @@ import { serverApi } from "@/lib/api";
 import { load } from "@/lib/server";
 import { toProductQuery } from "@/lib/shop-query";
 import type { SearchResult } from "@looma/api-client";
+import { ShopSkeleton } from "@/components/Skeleton";
 
 export const metadata = { title: "Shop | Athleap" };
 // Results depend on live stock and prices, so this page is built per request.
@@ -19,7 +20,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     load(serverApi.catalog.categories(), []),
   ]);
   return (
-    <Suspense fallback={<div className="container section">Loading…</div>}>
+    <Suspense fallback={<ShopSkeleton />}>
       <ShopView result={result.data} brands={brands.data} categories={categories.data} failed={result.failed} />
     </Suspense>
   );

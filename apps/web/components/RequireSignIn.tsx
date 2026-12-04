@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
+import { PageSkeleton } from "@/components/Skeleton";
 
 /** Shows its children only to signed-in customers; everyone else gets a sign-in prompt. */
 export default function RequireSignIn({ children, message }: { children: React.ReactNode; message?: string }) {
   const { ready, signedIn } = useAuth();
   const path = usePathname();
-  if (!ready) return <div className="container section">Loading…</div>;
+  if (!ready) return <PageSkeleton />;
   if (!signedIn) {
     return (
       <div className="container section empty">

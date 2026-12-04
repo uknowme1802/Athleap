@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { dirhams } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const L = FRAUD_LIMITS;
 
@@ -83,7 +84,7 @@ export default function AdminFraudPage() {
         <table className="table">
           <thead><tr><th>Type</th><th>Blocked</th><th>Reason</th><th>Added</th><th /></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={5} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={5} />}
             {data?.length === 0 && <tr><td colSpan={5} className="muted">Nothing is blocked.</td></tr>}
             {data?.map((b) => (
               <tr key={b.id}>

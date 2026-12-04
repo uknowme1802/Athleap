@@ -6,6 +6,7 @@ import type { NotificationChannel, NotificationStatus } from "@looma/api-client"
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { Pager, StatusTag, Tabs, dateTime, humanise, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 type Channel = NotificationChannel | "ALL";
@@ -89,7 +90,7 @@ export default function AdminMessages() {
             <tr><th>When</th><th>Channel</th><th>To</th><th>Message</th><th>Order</th><th>Status</th></tr>
           </thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={6} />}
             {data?.items.length === 0 && <tr><td colSpan={6} className="muted">No messages here yet. They appear when orders are placed, shipped, returned or paid out.</td></tr>}
             {data?.items.map((m) => (
               <tr key={m.id}>

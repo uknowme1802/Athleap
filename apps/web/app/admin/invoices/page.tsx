@@ -8,6 +8,7 @@ import { aedExact as aed } from "@/lib/format";
 import { invoiceTitle, openInvoicePdf } from "@/lib/invoices";
 import { errorText } from "@/lib/store";
 import { Pager, Tabs, dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const LIMIT = 25;
 type Filter = InvoiceKind | "ALL";
@@ -44,7 +45,7 @@ export default function AdminInvoices() {
             <tr><th>Number</th><th>Type</th><th>Issued</th><th>Order</th><th>Supplier</th><th>VAT</th><th>Total</th><th /></tr>
           </thead>
           <tbody>
-            {!data && !loadError && <tr><td colSpan={8} className="muted">Loading…</td></tr>}
+            {!data && !loadError && <SkeletonRows cols={8} />}
             {data?.items.length === 0 && <tr><td colSpan={8} className="muted">No invoices here. They are made when a parcel ships.</td></tr>}
             {data?.items.map((i) => (
               <tr key={i.id}>

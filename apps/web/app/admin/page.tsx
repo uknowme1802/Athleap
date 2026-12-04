@@ -4,11 +4,12 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { humanise, useLoad } from "./ui";
+import { PanelSkeleton } from "@/components/Skeleton";
 
 export default function AdminHome() {
   const { data, error } = useLoad(() => api().admin.stats(), []);
   if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <PanelSkeleton />;
 
   const todo = [
     { label: "Sellers waiting for approval", n: data.pending.sellers, href: "/admin/sellers" },

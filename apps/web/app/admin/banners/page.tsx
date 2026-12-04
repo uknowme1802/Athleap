@@ -7,6 +7,7 @@ import ImageUploader from "@/components/ImageUploader";
 import { api } from "@/lib/api";
 import { errorText } from "@/lib/store";
 import { dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const EMPTY = { title: "", subtitle: "", imageUrl: "", linkUrl: "", linkLabel: "", placement: "HERO" as BannerPlacement, sortOrder: "0", startsAt: "", endsAt: "" };
 const iso = (v: string) => (v ? new Date(v).toISOString() : null);
@@ -91,7 +92,7 @@ export default function AdminBannersPage() {
         <table className="table">
           <thead><tr><th>Banner</th><th>Where</th><th>Order</th><th>Shows</th><th>Status</th><th /></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={6} />}
             {data?.length === 0 && <tr><td colSpan={6} className="muted">No banners yet. The home page shows its default banner.</td></tr>}
             {data?.map((b) => (
               <tr key={b.id}>

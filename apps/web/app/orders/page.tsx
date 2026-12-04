@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aed } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import RequireSignIn from "@/components/RequireSignIn";
+import { ListSkeleton } from "@/components/Skeleton";
 
 export default function OrdersPage() {
   return (
@@ -33,7 +34,7 @@ function Orders() {
   }, [page]);
 
   if (error) return <div className="container section"><div className="error">{error}</div></div>;
-  if (!data) return <div className="container section">Loading…</div>;
+  if (!data) return <ListSkeleton summary={false} />;
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
 
   return (

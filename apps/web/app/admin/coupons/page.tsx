@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { aedText } from "@/lib/format";
 import { errorText } from "@/lib/store";
 import { dateTime, useLoad } from "../ui";
+import { SkeletonRows } from "@/components/Skeleton";
 
 const EMPTY = { code: "", description: "", type: "PERCENT" as "PERCENT" | "FIXED", value: "10", maxDiscount: "", minSubtotal: "", maxUses: "", perUserLimit: "", startsAt: "", endsAt: "" };
 
@@ -104,7 +105,7 @@ export default function AdminCouponsPage() {
         <table className="table">
           <thead><tr><th>Code</th><th>Discount</th><th>Used</th><th>Valid</th><th>Status</th><th /></tr></thead>
           <tbody>
-            {!data && !error && <tr><td colSpan={6} className="muted">Loading…</td></tr>}
+            {!data && !error && <SkeletonRows cols={6} />}
             {data?.length === 0 && <tr><td colSpan={6} className="muted">No coupons yet.</td></tr>}
             {data?.map((c) => (
               <tr key={c.id}>
